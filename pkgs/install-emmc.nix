@@ -165,7 +165,7 @@ writeShellApplication {
         PAD_X=1
       fi
 
-      TOP_Y=$(( (TERM_ROWS - 22) / 2 ))
+      TOP_Y=$(( (TERM_ROWS - 26) / 2 ))
       if [[ $TOP_Y -lt 1 ]]; then
         TOP_Y=1
       fi
@@ -224,14 +224,19 @@ writeShellApplication {
       local title="$1"
       shift
       if [[ $USE_TUI -eq 1 ]]; then
+        local rc=0
         gum spin \
           --spinner dot \
           --spinner.foreground "$C_ACCENT" \
           --title.foreground "$C_TEXT" \
           --padding "0 $PAD_X" \
-          --title " $title" \
+          --title "$title" \
           --show-error \
-          -- "$@"
+          -- "$@" || rc=$?
+        if [[ -n "$FOOTER_OUT" ]]; then
+          printf '\033[s\033[%d;1H%s\033[u' "$TERM_ROWS" "$FOOTER_OUT"
+        fi
+        return "$rc"
       else
         echo "==> $title"
         "$@"
@@ -303,6 +308,12 @@ writeShellApplication {
       local clear_seq=""
       if [[ $SCREEN_DRAWN -eq 0 || $TERM_ROWS -ne $prev_rows || $TERM_COLS -ne $prev_cols ]]; then
         clear_seq=$'\033[2J'
+      else
+        # Clear rows above TOP_Y in case a taller previous step scrolled the screen
+        local r
+        for ((r = 1; r < TOP_Y; r++)); do
+          clear_seq+=$'\033['"''${r}"$';1H\033[K'
+        done
       fi
 
       local net_ansi="$A_WARN"
@@ -443,7 +454,7 @@ writeShellApplication {
     esac
     PART_BOOT="''${EMMC_DEV}''${PART_SEP}1"
     PART_ROOT="''${EMMC_DEV}''${PART_SEP}2"
-    EMMC_SIZE=$(lsblk -dn -o SIZE "$EMMC_DEV")
+    EMMC_SIZE=$(lsblk -dn -o SIZE "$EMMC_DEV" | tr -d '[:space:]')
     SSH_KEY_FP=""
 
     NET_STATUS="offline"
