@@ -36,18 +36,18 @@ The stock Android eMMC lacks a standard MBR partition table. `armbian-install` i
    Select model **`101`** (Phicomm-N1) and **`1`** (ext4; reformatted to Btrfs for NixOS in Phase 4).
 4. Run `poweroff`, unplug the USB drive, and power cycle to verify the N1 boots Armbian independently from eMMC.
 
-## Phase 2: Build the NixOS USB Boot Image
+## Phase 2: Get or Build the NixOS USB Boot Image
 
 > [!TIP]
-> **OrbStack on macOS:** Avoid passing cheap USB 2.0 flash drives through OrbStack's virtual xHCI (some controllers hit SCSI I/O resets). Build the `.img.zst` image inside OrbStack on SSD and flash it with native macOS `dd`.
+> **OrbStack on macOS:** Avoid passing cheap USB 2.0 flash drives through OrbStack's virtual xHCI (some controllers hit SCSI I/O resets). Build or download the `.img.zst` image on macOS/SSD and flash it with native macOS `dd`.
 
-No `sudo`, loopback mounts, or Armbian `.img` file required. Add your SSH public key to `hosts/common.nix` (or copy [`examples/`](examples/)) and build inside your `aarch64-linux` NixOS VM (e.g. `orb -m nixos`):
+You can either download a prebuilt `nixos-phicomm-n1-usb.img.zst` from [GitHub Releases](https://github.com/27Aaron/nixos-phicomm-n1/releases) (default login: `root` / `phicomm-n1`), or build it yourself inside your `aarch64-linux` NixOS VM (e.g. `orb -m nixos`) with no `sudo`, loopback mounts, or Armbian `.img` required:
 
 ```bash
 nix build .#packages.aarch64-linux.usbImage
 ```
 
-Decompress and flash `result/sd-image/*.img.zst` (~466 MB compressed) to your USB drive on the host:
+Decompress and flash `nixos-phicomm-n1-usb.img.zst` (~466 MB compressed) to your USB drive on the host:
 
 ```bash
 # macOS example (replace diskX with your actual external disk)
@@ -56,6 +56,9 @@ zstd -d -c result/sd-image/*.img.zst | sudo dd of=/dev/rdiskX bs=4M status=progr
 sync
 diskutil eject /dev/diskX
 ```
+
+> [!WARNING]
+> The prebuilt USB image uses `root` / `phicomm-n1` for initial console and SSH login. Change the password immediately or install a key-only configuration (`emmc`) before exposing the device to untrusted networks.
 
 ## Phase 3: Boot NixOS from USB
 

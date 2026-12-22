@@ -1,0 +1,67 @@
+name: Release USB Image
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag for manual runs (leave empty for vYYYY.MM.DD)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@v23
+
+      - name: Build NixOS USB image
+        run: |
+          nix build .#packages.aarch64-linux.usbImage --out-link result-usb
+          ls -lh result-usb/sd-image/
+
+      - name: Prepare release artifacts
+        id: prep
+        run: |
+          if [[ "${GITHUB_REF_TYPE:-}" == "tag" ]]; then
+            TAG="$GITHUB_REF_NAME"
+          elif [[ -n "${{ inputs.tag }}" ]]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="v$(date -u +%Y.%m.%d)"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+          mkdir -p dist
+          cp result-usb/sd-image/*.img.zst dist/
+          (cd dist && sha256sum *.img.zst > SHA256SUMS)
+          ls -lh dist/
+          cat dist/SHA256SUMS
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ steps.prep.outputs.tag }}
+          name: "Phicomm N1 NixOS USB Image (${{ steps.prep.outputs.tag }})"
+          generate_release_notes: true
+          body: |
+            Prebuilt bootable NixOS USB image for **Phicomm N1 (Amlogic S905D)**.
+
+            - **Default login**: `root` / `phicomm-n1` (both console and SSH; change immediately or switch to SSH keys when installing to eMMC)
+            - **Decompress & flash**:
+              ```bash
+              zstd -d -c nixos-phicomm-n1-usb.img.zst | sudo dd of=/dev/rdiskX bs=4M status=progress
+              ```
+            - See [INSTALL.md](https://github.com/27Aaron/nixos-phicomm-n1/blob/main/INSTALL.md) / [INSTALL.zh-CN.md](https://github.com/27Aaron/nixos-phicomm-n1/blob/main/INSTALL.zh-CN.md) for USB boot and 8 GB eMMC installation steps.
+          files: |
+            dist/*.img.zst
+            dist/SHA256SUMS

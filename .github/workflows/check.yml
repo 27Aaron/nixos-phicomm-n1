@@ -1,0 +1,54 @@
+name: Check
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@v23
+
+      - name: Check formatting (nixfmt)
+        run: |
+          nix run --inputs-from . nixpkgs#nixfmt -- --check \
+            flake.nix modules/*.nix pkgs/*.nix hosts/*.nix examples/*.nix
+
+      - name: Lint (deadnix & statix)
+        run: |
+          nix run --inputs-from . nixpkgs#deadnix -- --fail .
+          nix run --inputs-from . nixpkgs#statix -- check .
+
+      - name: Check flake evaluation
+        run: nix flake check --no-build
+
+      - name: Build firmware and uboot packages
+        run: |
+          nix build \
+            .#packages.aarch64-linux.firmware \
+            .#packages.aarch64-linux.uboot \
+            --no-link
+
+      - name: Evaluate downstream examples flake
+        run: |
+          NIXPKGS_PATH=$(nix eval --impure --raw --expr "(builtins.getFlake \"path:$PWD\").inputs.nixpkgs.outPath")
+          nix eval "path:$PWD/examples#packages.aarch64-linux.usbImage.drvPath" --raw \
+            --override-input nixos-phicomm-n1 "path:$PWD" \
+            --override-input nixpkgs "path:$NIXPKGS_PATH" \
+            --no-write-lock-file
+          echo ""
+          nix eval "path:$PWD/examples#nixosConfigurations.n1-emmc.config.system.build.toplevel.drvPath" --raw \
+            --override-input nixos-phicomm-n1 "path:$PWD" \
+            --override-input nixpkgs "path:$NIXPKGS_PATH" \
+            --no-write-lock-file
+          echo ""

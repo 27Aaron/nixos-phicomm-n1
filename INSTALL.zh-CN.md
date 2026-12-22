@@ -36,18 +36,18 @@
    型号选 **`101`**（Phicomm-N1），文件系统选 **`1`**（ext4，阶段 4 装 NixOS 时会重格为 Btrfs）。
 4. 执行 `poweroff`，拔掉 U 盘重新通电，确认 N1 可不插 U 盘独立进入 Armbian。
 
-## 阶段 2：构建 NixOS 启动 U 盘镜像
+## 阶段 2：获取或构建 NixOS 启动 U 盘镜像
 
 > [!TIP]
-> **OrbStack 避坑：** 部分 USB 2.0 U 盘在 OrbStack 虚拟 xHCI 直通下会触发 SCSI I/O 超时重置。建议在 OrbStack 本地 SSD 上构建 `.img.zst` 镜像，再回到 macOS 用原生 `dd` 写入 U 盘。
+> **OrbStack 避坑：** 部分 USB 2.0 U 盘在 OrbStack 虚拟 xHCI 直通下会触发 SCSI I/O 超时重置。建议在本地 SSD 上下载或构建 `.img.zst` 镜像，再回到 macOS 用原生 `dd` 写入 U 盘。
 
-无需 `sudo`、无需 `losetup`，也不用从 Armbian 镜像里抠引导文件。先在 `hosts/common.nix`（或复制 [`examples/`](examples/)）里填入你的 SSH 公钥，在 `aarch64-linux` NixOS 虚拟机（如 `orb -m nixos`）中执行：
+你可以直接从 [GitHub Releases](https://github.com/27Aaron/nixos-phicomm-n1/releases) 下载预构建好的 `nixos-phicomm-n1-usb.img.zst`（默认登录账号 `root`、密码 `phicomm-n1`）；也可以无需 `sudo`、无需 `losetup` 与 Armbian 镜像，在 `aarch64-linux` NixOS 虚拟机（如 `orb -m nixos`）中自行构建：
 
 ```bash
 nix build .#packages.aarch64-linux.usbImage
 ```
 
-在宿主机解压并写入 `result/sd-image/*.img.zst`（压缩后约 466 MB）到 U 盘：
+在宿主机解压并写入 `nixos-phicomm-n1-usb.img.zst`（压缩后约 466 MB）到 U 盘：
 
 ```bash
 # macOS 示例（将 diskX 替换为你的外部磁盘编号）
@@ -56,6 +56,9 @@ zstd -d -c result/sd-image/*.img.zst | sudo dd of=/dev/rdiskX bs=4M status=progr
 sync
 diskutil eject /dev/diskX
 ```
+
+> [!WARNING]
+> 预构建的 USB 启动镜像默认密码为 `root` / `phicomm-n1`（支持本地控制台与 SSH 登录）。接入不可信网络前请立即修改密码，或在写入 eMMC 时切换为纯 SSH 公钥配置（`emmc`）。
 
 ## 阶段 3：从 U 盘启动 NixOS
 
