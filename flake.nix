@@ -32,7 +32,12 @@
       nixosConfigurations = {
         usb-image = lib.nixosSystem {
           system = "aarch64-linux";
-          modules = [ ./hosts/usb-image.nix ];
+          modules = [
+            ./hosts/usb-image.nix
+            {
+              hardware.phicommN1.usbImage.emmcSystem = self.nixosConfigurations.emmc.config.system.build.toplevel;
+            }
+          ];
         };
 
         emmc = lib.nixosSystem {

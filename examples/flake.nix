@@ -17,7 +17,7 @@
     }:
     {
       nixosConfigurations = {
-        # 1. Bootable USB image built purely with Nix (no sudo / Armbian image required):
+        # 1. Bootable USB image built purely with Nix (bundles n1-emmc for offline n1-install-emmc):
         #    nix build .#packages.aarch64-linux.usbImage
         n1-usb = nixpkgs.lib.nixosSystem {
           system = "aarch64-linux";
@@ -25,6 +25,10 @@
             nixos-phicomm-n1.nixosModules.default
             nixos-phicomm-n1.nixosModules.usb-image
             ./configuration.nix
+            {
+              hardware.phicommN1.usbImage.emmcSystem =
+                self.nixosConfigurations.n1-emmc.config.system.build.toplevel;
+            }
           ];
         };
 

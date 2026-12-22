@@ -82,6 +82,7 @@
 | [`modules/usb-image.nix`](modules/usb-image.nix) | 声明式 NixOS USB 镜像模块（`nixosModules.usb-image`） |
 | [`pkgs/firmware.nix`](pkgs/firmware.nix) | 精简 BCM43455 Wi-Fi 与蓝牙固件包（`packages.aarch64-linux.firmware`） |
 | [`pkgs/uboot.nix`](pkgs/uboot.nix) | 固定版本的 `u-boot-n1.bin` 与现场编译的 Amlogic 引导脚本（`packages.aarch64-linux.uboot`） |
+| [`pkgs/install-emmc.nix`](pkgs/install-emmc.nix) | 预装进 `usbImage` 的离线一键刷写内置 eMMC 工具 `n1-install-emmc` |
 | [`hosts/`](hosts/) | 参考主机配置：[`usb-image.nix`](hosts/usb-image.nix)（纯 Nix `usbImage`）、[`emmc.nix`](hosts/emmc.nix)（Btrfs eMMC）与 [`common.nix`](hosts/common.nix) |
 | [`examples/`](examples/) | 可直接复制使用的下游 Flake 示例模板（支持一键构建 USB 镜像与部署 eMMC） |
 | [`docs/debug.zh-CN.md`](docs/debug.zh-CN.md) | 排障、固件降级、UART 串口调试与 eMMC 救援手册 |

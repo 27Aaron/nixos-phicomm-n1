@@ -82,6 +82,7 @@ Add this repository as a flake input and import `nixosModules.default`:
 | [`modules/usb-image.nix`](modules/usb-image.nix) | Declarative NixOS USB image module (`nixosModules.usb-image`) |
 | [`pkgs/firmware.nix`](pkgs/firmware.nix) | Minimal BCM43455 Wi-Fi and Bluetooth firmware package (`packages.aarch64-linux.firmware`) |
 | [`pkgs/uboot.nix`](pkgs/uboot.nix) | Pinned `u-boot-n1.bin` and compiled Amlogic autoscripts (`packages.aarch64-linux.uboot`) |
+| [`pkgs/install-emmc.nix`](pkgs/install-emmc.nix) | Offline `n1-install-emmc` installer bundled into `usbImage` |
 | [`hosts/`](hosts/) | Reference hosts: [`usb-image.nix`](hosts/usb-image.nix) (pure-Nix `usbImage`), [`emmc.nix`](hosts/emmc.nix) (Btrfs eMMC), and [`common.nix`](hosts/common.nix) |
 | [`examples/`](examples/) | Standalone downstream flake template for building custom USB images and deploying to eMMC |
 | [`docs/debug.md`](docs/debug.md) | Troubleshooting, firmware downgrade, UART serial debugging, and eMMC rescue guide |
