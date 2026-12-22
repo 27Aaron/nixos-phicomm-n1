@@ -39,23 +39,20 @@ The stock Android eMMC lacks a standard MBR partition table. `armbian-install` i
 ## Phase 2: Build the NixOS USB Boot Image
 
 > [!TIP]
-> **OrbStack on macOS:** Avoid passing cheap USB 2.0 flash drives through OrbStack's virtual xHCI (some controllers hit SCSI I/O resets). Build a local loopback `.img` inside OrbStack on SSD and flash it with native macOS `dd`.
+> **OrbStack on macOS:** Avoid passing cheap USB 2.0 flash drives through OrbStack's virtual xHCI (some controllers hit SCSI I/O resets). Build the `.img.zst` image inside OrbStack on SSD and flash it with native macOS `dd`.
 
-Inside your `aarch64-linux` NixOS VM (e.g. `orb -m nixos`):
+No `sudo`, loopback mounts, or Armbian `.img` file required. Add your SSH public key to `hosts/common.nix` (or copy [`examples/`](examples/)) and build inside your `aarch64-linux` NixOS VM (e.g. `orb -m nixos`):
 
 ```bash
-./scripts/build-usb-image.sh \
-  --armbian-img /path/to/Armbian_amlogic_s905d.img \
-  --out /tmp/nixos-n1-usb.img \
-  --ssh-key /path/to/your_id_ed25519.pub
+nix build .#packages.aarch64-linux.usbImage
 ```
 
-Flash `/tmp/nixos-n1-usb.img` (~2.3 GB) to your USB drive on the host:
+Decompress and flash `result/sd-image/*.img.zst` (~466 MB compressed) to your USB drive on the host:
 
 ```bash
 # macOS example (replace diskX with your actual external disk)
 diskutil unmountDisk /dev/diskX
-sudo dd if=/tmp/nixos-n1-usb.img of=/dev/rdiskX bs=4M status=progress
+zstd -d -c result/sd-image/*.img.zst | sudo dd of=/dev/rdiskX bs=4M status=progress
 sync
 diskutil eject /dev/diskX
 ```

@@ -39,23 +39,20 @@
 ## 阶段 2：构建 NixOS 启动 U 盘镜像
 
 > [!TIP]
-> **OrbStack 避坑：** 部分 USB 2.0 U 盘在 OrbStack 虚拟 xHCI 直通下会触发 SCSI I/O 超时重置。建议在 OrbStack 本地 SSD 上制作 loopback `.img` 镜像，再回到 macOS 用原生 `dd` 写入 U 盘。
+> **OrbStack 避坑：** 部分 USB 2.0 U 盘在 OrbStack 虚拟 xHCI 直通下会触发 SCSI I/O 超时重置。建议在 OrbStack 本地 SSD 上构建 `.img.zst` 镜像，再回到 macOS 用原生 `dd` 写入 U 盘。
 
-在 `aarch64-linux` NixOS 虚拟机（如 `orb -m nixos`）中运行：
+无需 `sudo`、无需 `losetup`，也不用从 Armbian 镜像里抠引导文件。先在 `hosts/common.nix`（或复制 [`examples/`](examples/)）里填入你的 SSH 公钥，在 `aarch64-linux` NixOS 虚拟机（如 `orb -m nixos`）中执行：
 
 ```bash
-./scripts/build-usb-image.sh \
-  --armbian-img /path/to/Armbian_amlogic_s905d.img \
-  --out /tmp/nixos-n1-usb.img \
-  --ssh-key /path/to/your_id_ed25519.pub
+nix build .#packages.aarch64-linux.usbImage
 ```
 
-在宿主机将 `/tmp/nixos-n1-usb.img`（约 2.3 GB）写入 U 盘：
+在宿主机解压并写入 `result/sd-image/*.img.zst`（压缩后约 466 MB）到 U 盘：
 
 ```bash
 # macOS 示例（将 diskX 替换为你的外部磁盘编号）
 diskutil unmountDisk /dev/diskX
-sudo dd if=/tmp/nixos-n1-usb.img of=/dev/rdiskX bs=4M status=progress
+zstd -d -c result/sd-image/*.img.zst | sudo dd of=/dev/rdiskX bs=4M status=progress
 sync
 diskutil eject /dev/diskX
 ```

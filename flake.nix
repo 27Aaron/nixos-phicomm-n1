@@ -14,21 +14,25 @@
         "x86_64-linux"
         "aarch64-darwin"
       ];
+      pkgsAarch64 = nixpkgs.legacyPackages.aarch64-linux;
     in
     {
       nixosModules = {
         phicomm-n1 = import ./modules/phicomm-n1.nix;
+        usb-image = import ./modules/usb-image.nix;
         default = self.nixosModules.phicomm-n1;
       };
 
-      packages.aarch64-linux.firmware =
-        nixpkgs.legacyPackages.aarch64-linux.callPackage ./pkgs/firmware.nix
-          { };
+      packages.aarch64-linux = {
+        firmware = pkgsAarch64.callPackage ./pkgs/firmware.nix { };
+        uboot = pkgsAarch64.callPackage ./pkgs/uboot.nix { };
+        usbImage = self.nixosConfigurations.usb-image.config.system.build.sdImage;
+      };
 
       nixosConfigurations = {
-        usb-test = lib.nixosSystem {
+        usb-image = lib.nixosSystem {
           system = "aarch64-linux";
-          modules = [ ./hosts/usb-test.nix ];
+          modules = [ ./hosts/usb-image.nix ];
         };
 
         emmc = lib.nixosSystem {
@@ -39,7 +43,8 @@
 
       checks.aarch64-linux = {
         firmware = self.packages.aarch64-linux.firmware;
-        usb-test-toplevel = self.nixosConfigurations.usb-test.config.system.build.toplevel;
+        uboot = self.packages.aarch64-linux.uboot;
+        usb-image-toplevel = self.nixosConfigurations.usb-image.config.system.build.toplevel;
         emmc-toplevel = self.nixosConfigurations.emmc.config.system.build.toplevel;
       };
 
