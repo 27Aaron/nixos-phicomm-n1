@@ -1,0 +1,30 @@
+{ pkgs, ... }:
+{
+  imports = [
+    ../modules/phicomm-n1.nix
+    ./common.nix
+  ];
+
+  environment.systemPackages = with pkgs; [
+    btrfs-progs
+    iw
+  ];
+
+  fileSystems."/" = {
+    device = "/dev/disk/by-label/NIXOS_ROOT";
+    fsType = "btrfs";
+    options = [
+      "compress=zstd"
+      "noatime"
+    ];
+  };
+
+  fileSystems."/boot" = {
+    device = "/dev/disk/by-label/BOOT_EMMC";
+    fsType = "vfat";
+    options = [
+      "fmask=0022"
+      "dmask=0022"
+    ];
+  };
+}
