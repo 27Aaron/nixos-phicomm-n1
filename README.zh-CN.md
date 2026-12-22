@@ -68,10 +68,10 @@
 
 | 选项 | 类型 | 默认值 | 说明 |
 |---|---|---|---|
-| `hardware.phicommN1.wifi.enable` | `bool` | `true` | 安装约 680 KB 的精简 BCM43455 Wi-Fi 固件包 |
+| `hardware.phicommN1.wifi.enable` | `bool` | `true` | 安装约 680 KB 的精简 BCM43455 Wi-Fi 固件包，并默认关闭 NetworkManager Wi-Fi 省电防延迟抖动 |
 | `hardware.phicommN1.wifi.macAddress` | `nullOr str` | `null` | 覆写 `brcmfmac43455-sdio.phicomm,n1.txt` 中的 `macaddr=`，避免多台设备使用相同默认 MAC |
 | `hardware.phicommN1.bluetooth.enable` | `bool` | `true` | 启用 BlueZ、打包 `BCM4345C0.hcd` 并注入 `uart_A` 蓝牙设备树 Overlay |
-| `hardware.phicommN1.emmcOptimizations.enable` | `bool` | `true` | 启用 zram，关闭文档、channel 与 nixpkgs 源码树打包，开启自动 store 去重、每周 GC（`7d`）与 64 MB journald 日志上限 |
+| `hardware.phicommN1.emmcOptimizations.enable` | `bool` | `true` | 启用 zram、定期 fstrim 与内存 32 MB volatile journald，关闭文档、channel 与 nixpkgs 源码树打包，开启自动 store 去重与每周 GC（`7d`） |
 
 ## 仓库结构
 

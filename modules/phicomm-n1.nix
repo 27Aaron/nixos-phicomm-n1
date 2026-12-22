@@ -86,6 +86,11 @@ in
       };
     }
 
+    (lib.mkIf cfg.wifi.enable {
+      # Prevent BCM43455 Wi-Fi power-save latency spikes and SSH drops under NetworkManager
+      networking.networkmanager.wifi.powersave = lib.mkDefault false;
+    })
+
     (lib.mkIf (cfg.wifi.enable || cfg.bluetooth.enable) {
       hardware.firmware = [ n1Firmware ];
     })
@@ -147,8 +152,11 @@ in
         };
       };
 
+      services.fstrim.enable = lib.mkDefault true;
+
+      # Keep journald in RAM to avoid eMMC wear and journal corruption on sudden power loss
       services.journald.settings.Journal = {
-        SystemMaxUse = lib.mkDefault "64M";
+        Storage = lib.mkDefault "volatile";
         RuntimeMaxUse = lib.mkDefault "32M";
       };
     })

@@ -68,10 +68,10 @@ Add this repository as a flake input and import `nixosModules.default`:
 
 | Option | Type | Default | Description |
 |---|---|---|---|
-| `hardware.phicommN1.wifi.enable` | `bool` | `true` | Install the ~680 KB BCM43455 Wi-Fi firmware bundle |
+| `hardware.phicommN1.wifi.enable` | `bool` | `true` | Install the ~680 KB BCM43455 Wi-Fi firmware bundle and disable NetworkManager Wi-Fi powersave |
 | `hardware.phicommN1.wifi.macAddress` | `nullOr str` | `null` | Override `macaddr=` in `brcmfmac43455-sdio.phicomm,n1.txt` to avoid duplicate default MACs |
 | `hardware.phicommN1.bluetooth.enable` | `bool` | `true` | Enable BlueZ, bundle `BCM4345C0.hcd`, and apply the `uart_A` Bluetooth DT overlay |
-| `hardware.phicommN1.emmcOptimizations.enable` | `bool` | `true` | Enable zram, disable docs/channels/nixpkgs registry bundling, auto-optimise store, weekly GC (`7d`), and 64 MB journald cap |
+| `hardware.phicommN1.emmcOptimizations.enable` | `bool` | `true` | Enable zram, periodic fstrim, volatile 32 MB journald, auto-optimise store, weekly GC (`7d`), and disable docs/channels/nixpkgs registry bundling |
 
 ## Layout
 
