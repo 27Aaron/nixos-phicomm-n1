@@ -65,22 +65,19 @@ diskutil eject /dev/diskX
 
 ### Option A: One-Command Offline Install (Recommended)
 
-Run the bundled installer directly on the N1. You can fetch your SSH public keys directly from GitHub or an HTTPS URL (like `setup-alpine`), or let the interactive prompt ask you:
+Run the bundled TUI installer directly on the N1. You can fetch SSH public keys from an HTTPS URL (or skip) and set a local root password interactively:
 
 ```bash
-# Fetch SSH keys from https://github.com/<user>.keys
-n1-install-emmc --github-user <your-github-username>
-
-# Or fetch from any HTTPS URL
-n1-install-emmc --ssh-key-url https://example.com/id_ed25519.pub
-
-# Or run interactively (prompts for gh:<user>, HTTPS URL, or skip)
+# Interactive full-screen TUI
 n1-install-emmc
+
+# Or pass an HTTPS public key URL directly
+n1-install-emmc --ssh-key-url https://github.com/<your-github-username>.keys
 ```
 
 What `n1-install-emmc` does automatically:
 1. Auto-detects the internal eMMC (`mmcblk*` with `MMC` sysfs type) and refuses to run if already booted from eMMC.
-2. Fetches and validates SSH public keys (if given via `--github-user`, `--ssh-key-url`, interactive prompt, or existing `/root/.ssh/authorized_keys`) and prints their fingerprints.
+2. Lets you choose partitioning mode, optionally fetch & validate SSH keys from an HTTPS URL, and set a local root password.
 3. Backs up the first 4 MiB onboard bootloader, writes the Phicomm N1 MBR layout (`68..580 MiB` FAT32 `BOOT_EMMC`, `800 MiB..100%` Btrfs `NIXOS_ROOT`), and restores the bootloader sectors (`0..444` and `1..8191`) without touching the new MBR table. *(Pass `--keep-partitions` if your eMMC already has an `armbian-install` MBR layout.)*
 4. Copies `emmc_autoscript`, `u-boot-n1.bin`, and `u-boot.emmc` onto `BOOT_EMMC`.
 5. Installs the bundled `emmc` NixOS closure offline with Btrfs `compress=zstd` (~730 MB used out of 6.5 GB).

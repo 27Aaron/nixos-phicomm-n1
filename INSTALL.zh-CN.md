@@ -65,22 +65,19 @@ diskutil eject /dev/diskX
 
 ### 方式 A：一键离线安装（推荐）
 
-直接在 N1 上运行内置安装命令，支持类似 `setup-alpine` 直接从 GitHub 或 HTTPS 链接拉取 SSH 公钥（也支持交互输入）：
+直接在 N1 上运行内置的全屏 TUI 安装向导，可交互选择跳过或从 HTTPS 链接拉取 SSH 公钥，并设置本地 root 密码：
 
 ```bash
-# 从 https://github.com/<用户名>.keys 拉取 SSH 公钥
-n1-install-emmc --github-user <你的GitHub用户名>
-
-# 或从任意 HTTPS 公钥链接拉取
-n1-install-emmc --ssh-key-url https://example.com/id_ed25519.pub
-
-# 或直接运行，按交互提示输入 gh:<用户名>、HTTPS 链接或回车跳过
+# 启动全屏 TUI 向导
 n1-install-emmc
+
+# 或直接传入 HTTPS 公钥链接
+n1-install-emmc --ssh-key-url https://github.com/<你的GitHub用户名>.keys
 ```
 
 `n1-install-emmc` 会自动完成全部安全步骤：
 1. 自动识别内置 eMMC（`sysfs` 类型为 `MMC` 的 `mmcblk*`），并检查防呆（若当前已从 eMMC 启动会直接拒绝执行）。
-2. 拉取并严格校验 SSH 公钥格式（支持 `--github-user`、`--ssh-key-url`、交互提示或已有 `/root/.ssh/authorized_keys`），打印指纹供核对。
+2. 引导选择分区策略、可选从 HTTPS 链接拉取并校验 SSH 公钥、以及设置本地 root 密码。
 3. 备份 eMMC 开头 4 MiB 原厂 bootloader，写入斐讯 N1 安全偏移 MBR 分区表（`68..580 MiB` FAT32 `BOOT_EMMC`，`800 MiB..100%` Btrfs `NIXOS_ROOT`），再将原厂 bootloader 精确还原回字节 `0..444` 与扇区 `1..8191`（不破坏新 MBR 分区表）。*（若 eMMC 已用 `armbian-install` 分过区，可加 `--keep-partitions` 保留现有分区表。）*
 4. 将 `emmc_autoscript`、`u-boot-n1.bin` 和 `u-boot.emmc` 写入 `BOOT_EMMC`。
 5. 离线安装预置的 `emmc` NixOS 闭包至 Btrfs `compress=zstd` 分区（6.5 GB 仅占约 730 MB）。
