@@ -78,13 +78,18 @@
 | 路径 | 内容 |
 |---|---|
 | [`modules/phicomm-n1.nix`](modules/phicomm-n1.nix) | NixOS 硬件模块（`nixosModules.default`、`nixosModules.phicomm-n1`） |
+| [`modules/usb-image.nix`](modules/usb-image.nix) | 声明式 NixOS USB 镜像模块（`nixosModules.usb-image`） |
 | [`pkgs/firmware.nix`](pkgs/firmware.nix) | 精简 BCM43455 Wi-Fi 与蓝牙固件包（`packages.aarch64-linux.firmware`） |
-| [`hosts/`](hosts/) | 参考主机配置：[`usb-test.nix`](hosts/usb-test.nix)（ext4 U 盘）、[`emmc.nix`](hosts/emmc.nix)（Btrfs eMMC）与 [`common.nix`](hosts/common.nix) |
-| [`scripts/build-usb-image.sh`](scripts/build-usb-image.sh) | 在 `aarch64-linux` 主机上构建可启动的 NixOS U 盘镜像（`.img`） |
+| [`pkgs/uboot.nix`](pkgs/uboot.nix) | 固定版本的 `u-boot-n1.bin` 与现场编译的 Amlogic 引导脚本（`packages.aarch64-linux.uboot`） |
+| [`hosts/`](hosts/) | 参考主机配置：[`usb-image.nix`](hosts/usb-image.nix)（纯 Nix `usbImage`）、[`emmc.nix`](hosts/emmc.nix)（Btrfs eMMC）与 [`common.nix`](hosts/common.nix) |
+| [`examples/`](examples/) | 可直接复制使用的下游 Flake 示例模板（支持一键构建 USB 镜像与部署 eMMC） |
+| [`docs/debug.zh-CN.md`](docs/debug.zh-CN.md) | 排障、固件降级、UART 串口调试与 eMMC 救援手册 |
 
 ## 安装与更新
 
-[INSTALL.zh-CN.md](INSTALL.zh-CN.md) 记录了引导链原理与写入内置 8 GB eMMC 的四阶段完整流程（Armbian 初始化分区表、制作 NixOS 启动 U 盘、U 盘启动验收、写入 Btrfs eMMC）。
+- [INSTALL.zh-CN.md](INSTALL.zh-CN.md)：引导链原理与写入内置 8 GB eMMC 的四阶段完整流程（支持纯 Nix `nix build .#packages.aarch64-linux.usbImage`）。
+- [examples/README.md](examples/README.md)：下游独立 Flake 示例，复制后改公钥即可使用。
+- [docs/debug.zh-CN.md](docs/debug.zh-CN.md)：UART 串口调试、`>= V2.22` 降级、U 盘启动黑屏排查、Wi-Fi/蓝牙检查与 eMMC 救援。
 
 请勿在 N1 本机编译（2 GB 内存易 OOM），始终在 `aarch64-linux` 构建机上构建并经 SSH 推送：
 
@@ -97,4 +102,4 @@ nixos-rebuild switch \
 
 ## 参考
 
-- [ophub/amlogic-s9xxx-armbian](https://github.com/ophub/amlogic-s9xxx-armbian)（提供 `u-boot-n1.bin` 与 Amlogic 引导脚本）
+- [ophub/amlogic-s9xxx-armbian](https://github.com/ophub/amlogic-s9xxx-armbian) & [ophub/u-boot](https://github.com/ophub/u-boot)（提供 `u-boot-n1.bin` 与 Amlogic 引导脚本）

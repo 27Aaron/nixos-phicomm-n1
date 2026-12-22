@@ -78,13 +78,18 @@ Add this repository as a flake input and import `nixosModules.default`:
 | Path | Contents |
 |---|---|
 | [`modules/phicomm-n1.nix`](modules/phicomm-n1.nix) | NixOS hardware module (`nixosModules.default`, `nixosModules.phicomm-n1`) |
+| [`modules/usb-image.nix`](modules/usb-image.nix) | Declarative NixOS USB image module (`nixosModules.usb-image`) |
 | [`pkgs/firmware.nix`](pkgs/firmware.nix) | Minimal BCM43455 Wi-Fi and Bluetooth firmware package (`packages.aarch64-linux.firmware`) |
-| [`hosts/`](hosts/) | Reference hosts: [`usb-test.nix`](hosts/usb-test.nix) (ext4 USB), [`emmc.nix`](hosts/emmc.nix) (Btrfs eMMC), and [`common.nix`](hosts/common.nix) |
-| [`scripts/build-usb-image.sh`](scripts/build-usb-image.sh) | Builds a bootable loopback NixOS USB `.img` on an `aarch64-linux` host |
+| [`pkgs/uboot.nix`](pkgs/uboot.nix) | Pinned `u-boot-n1.bin` and compiled Amlogic autoscripts (`packages.aarch64-linux.uboot`) |
+| [`hosts/`](hosts/) | Reference hosts: [`usb-image.nix`](hosts/usb-image.nix) (pure-Nix `usbImage`), [`emmc.nix`](hosts/emmc.nix) (Btrfs eMMC), and [`common.nix`](hosts/common.nix) |
+| [`examples/`](examples/) | Standalone downstream flake template for building custom USB images and deploying to eMMC |
+| [`docs/debug.md`](docs/debug.md) | Troubleshooting, firmware downgrade, UART serial debugging, and eMMC rescue guide |
 
 ## Installation and Updates
 
-[INSTALL.md](INSTALL.md) documents the boot chain and the full 4-phase installation onto the internal 8 GB eMMC (Armbian eMMC layout bootstrap, USB image build, USB boot, and Btrfs eMMC deployment).
+- [INSTALL.md](INSTALL.md): boot chain and full 4-phase installation onto the internal 8 GB eMMC (including pure-Nix `nix build .#packages.aarch64-linux.usbImage`).
+- [examples/README.md](examples/README.md): standalone downstream flake example you can copy and customize.
+- [docs/debug.md](docs/debug.md): UART serial console, `>= V2.22` downgrade, USB boot black-screen checklist, Wi-Fi/BT checks, and eMMC recovery.
 
 Always build on an `aarch64-linux` host rather than on the N1 (2 GB RAM), then push over SSH:
 
@@ -97,4 +102,4 @@ nixos-rebuild switch \
 
 ## References
 
-- [ophub/amlogic-s9xxx-armbian](https://github.com/ophub/amlogic-s9xxx-armbian) (source of `u-boot-n1.bin` and Amlogic autoscripts)
+- [ophub/amlogic-s9xxx-armbian](https://github.com/ophub/amlogic-s9xxx-armbian) & [ophub/u-boot](https://github.com/ophub/u-boot) (source of `u-boot-n1.bin` and Amlogic autoscripts)

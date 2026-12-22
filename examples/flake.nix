@@ -1,0 +1,63 @@
+{
+  description = "Example downstream NixOS configuration for Phicomm N1";
+
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    nixos-phicomm-n1 = {
+      url = "github:27Aaron/nixos-phicomm-n1";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+  };
+
+  outputs =
+    {
+      self,
+      nixpkgs,
+      nixos-phicomm-n1,
+    }:
+    {
+      nixosConfigurations = {
+        # 1. Bootable USB image built purely with Nix (no sudo / Armbian image required):
+        #    nix build .#packages.aarch64-linux.usbImage
+        n1-usb = nixpkgs.lib.nixosSystem {
+          system = "aarch64-linux";
+          modules = [
+            nixos-phicomm-n1.nixosModules.default
+            nixos-phicomm-n1.nixosModules.usb-image
+            ./configuration.nix
+          ];
+        };
+
+        # 2. Internal 8GB eMMC system (Btrfs compress=zstd):
+        #    nixos-rebuild switch --flake .#n1-emmc --target-host root@<n1-ip> --build-host localhost
+        n1-emmc = nixpkgs.lib.nixosSystem {
+          system = "aarch64-linux";
+          modules = [
+            nixos-phicomm-n1.nixosModules.default
+            ./configuration.nix
+            {
+              fileSystems."/" = {
+                device = "/dev/disk/by-label/NIXOS_ROOT";
+                fsType = "btrfs";
+                options = [
+                  "compress=zstd"
+                  "noatime"
+                ];
+              };
+
+              fileSystems."/boot" = {
+                device = "/dev/disk/by-label/BOOT_EMMC";
+                fsType = "vfat";
+                options = [
+                  "fmask=0022"
+                  "dmask=0022"
+                ];
+              };
+            }
+          ];
+        };
+      };
+
+      packages.aarch64-linux.usbImage = self.nixosConfigurations.n1-usb.config.system.build.sdImage;
+    };
+}
