@@ -26,8 +26,9 @@ Check these in order:
 
 1. **Unplug other USB devices**: If a wireless keyboard/mouse receiver or USB hub is plugged into the other USB port, stock U-Boot or secondary `u-boot-n1.bin` (`boot_targets=romusb usb0 ...`) may assign the flash drive to `usb 1` instead of `usb 0`. Unplug all other USB peripherals and keep only the NixOS USB drive in the port closest to HDMI.
 2. **Check whether NixOS actually booted headless**: Plug in an Ethernet cable and watch your router's DHCP leases for `phicomm-n1`. If SSH responds, the system booted fine and only HDMI output needs tuning (e.g. adding `video=HDMI-A-1:1920x1080@60e` to `boot.kernelParams`).
-3. **Verify `BOOT` partition files**: Mount partition 1 (`BOOT`, FAT32) on your computer and confirm `aml_autoscript`, `s905_autoscript`, and `u-boot.ext` exist at the root of the partition, and that no leftover Armbian `boot.scr` or `uEnv.txt` is hijacking boot.
-4. **Verify `extlinux.conf`**: Confirm `extlinux/extlinux.conf` (on FAT32 `/boot` or ext4 partition 2 `/boot/extlinux/extlinux.conf`) exists and points to valid `Image`, `initrd`, and `amlogic/meson-gxl-s905d-phicomm-n1.dtb` paths.
+3. **Stuck on `Grow the root partition and filesystem to fill the SD card` on first boot**: This is normal `resize2fs` expansion of the ext4 rootfs across the full USB drive. Large or slower USB 2.0 drives (32 GB+) can take **1–3+ minutes** on first boot — wait patiently and do not cut power.
+4. **Verify `BOOT` partition files**: Mount partition 1 (`BOOT`, FAT32) on your computer and confirm `aml_autoscript`, `s905_autoscript`, and `u-boot.ext` exist at the root of the partition, and that no leftover Armbian `boot.scr` or `uEnv.txt` is hijacking boot.
+5. **Verify `extlinux.conf`**: Confirm `extlinux/extlinux.conf` (on FAT32 `/boot` or ext4 partition 2 `/boot/extlinux/extlinux.conf`) exists and points to valid `Image`, `initrd`, and `amlogic/meson-gxl-s905d-phicomm-n1.dtb` paths.
 
 ## 3. Serial Console (UART / USB-TTL)
 

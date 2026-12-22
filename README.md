@@ -94,6 +94,27 @@ Add this repository as a flake input and import `nixosModules.default`:
 - [examples/README.md](examples/README.md): standalone downstream flake example you can copy and customize.
 - [docs/debug.md](docs/debug.md): UART serial console, `>= V2.22` downgrade, USB boot black-screen checklist, Wi-Fi/BT checks, and eMMC recovery.
 
+### `n1-install-emmc` TUI Preview
+
+<table>
+  <tr>
+    <th width="50%" align="center">1. Partition</th>
+    <th width="50%" align="center">2. SSH Keys</th>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="docs/images/installer-partition.webp" width="100%" alt="Partition strategy" /></td>
+    <td width="50%" align="center"><img src="docs/images/installer-ssh-keys.webp" width="100%" alt="SSH public key URL" /></td>
+  </tr>
+  <tr>
+    <th width="50%" align="center">3. Password</th>
+    <th width="50%" align="center">4. Confirm</th>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="docs/images/installer-password.webp" width="100%" alt="Root password" /></td>
+    <td width="50%" align="center"><img src="docs/images/installer-confirm.webp" width="100%" alt="Install confirmation" /></td>
+  </tr>
+</table>
+
 Always build on an `aarch64-linux` host rather than on the N1 (2 GB RAM), then push over SSH:
 
 ```bash

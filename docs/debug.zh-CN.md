@@ -26,8 +26,9 @@
 
 1. **拔掉其他 USB 外设**：如果另一个 USB 口插了无线键鼠接收器或 USB Hub，U-Boot（`boot_targets=romusb usb0 ...`）可能把 U 盘识别成 `usb 1` 而跳过启动。请拔掉所有其他 USB 设备，仅保留 NixOS U 盘插在靠近 HDMI 的接口。
 2. **确认是否已无头启动成功**：插上网线，去路由器 DHCP 列表看是否出现 `phicomm-n1`。如果 SSH 能连上，说明系统已正常启动，只是显示器未同步信号（可尝试在 `boot.kernelParams` 加上 `video=HDMI-A-1:1920x1080@60e`）。
-3. **核对 `BOOT` 分区引导文件**：把 U 盘插回电脑，确认 FAT32 第一分区根目录存在 `aml_autoscript`、`s905_autoscript` 和 `u-boot.ext`，且没有残留的 Armbian `boot.scr` 或 `uEnv.txt`。
-4. **核对 `extlinux.conf`**：确认 `extlinux/extlinux.conf`（位于 FAT32 `/boot` 或第二分区 ext4 `/boot/extlinux/extlinux.conf`）存在，且其中的 `LINUX`、`INITRD`、`FDT` 路径正确指向 `meson-gxl-s905d-phicomm-n1.dtb`。
+3. **首次启动长时间停在 `Grow the root partition and filesystem to fill the SD card`**：这是 `resize2fs` 正在把 ext4 根分区扩容到整个 U 盘空间。32 GB 及以上或写速较慢的 USB 2.0 U 盘可能需要 **1～3 分钟以上**，并非卡死，请耐心等待且不要断电。
+4. **核对 `BOOT` 分区引导文件**：把 U 盘插回电脑，确认 FAT32 第一分区根目录存在 `aml_autoscript`、`s905_autoscript` 和 `u-boot.ext`，且没有残留的 Armbian `boot.scr` 或 `uEnv.txt`。
+5. **核对 `extlinux.conf`**：确认 `extlinux/extlinux.conf`（位于 FAT32 `/boot` 或第二分区 ext4 `/boot/extlinux/extlinux.conf`）存在，且其中的 `LINUX`、`INITRD`、`FDT` 路径正确指向 `meson-gxl-s905d-phicomm-n1.dtb`。
 
 ## 3. UART 串口调试（USB-TTL）
 

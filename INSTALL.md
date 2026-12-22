@@ -34,9 +34,11 @@ Decompress and flash the image (~490 MB compressed) to your USB drive:
 ```bash
 # macOS example (replace diskX with your actual external disk)
 diskutil unmountDisk /dev/diskX
-zstd -d -c nixos-phicomm-n1-usb.img.zst | sudo dd of=/dev/rdiskX bs=4M status=progress
+zstd -d -f nixos-phicomm-n1-usb.img.zst -o /tmp/nixos-phicomm-n1-usb.img
+sudo dd if=/tmp/nixos-phicomm-n1-usb.img of=/dev/rdiskX bs=4M status=progress
 sync
 diskutil eject /dev/diskX
+rm -f /tmp/nixos-phicomm-n1-usb.img
 ```
 
 > [!WARNING]
@@ -54,7 +56,10 @@ diskutil eject /dev/diskX
    adb shell reboot update
    ```
    *(If multi-boot was already enabled earlier, simply power cycle the N1 with the USB drive inserted.)*
-3. Log in as `root` / `phicomm-n1` via SSH (`ssh root@<n1-ip>`) or HDMI console.
+3. Wait for first-boot initialization to finish, then log in as `root` / `phicomm-n1` via SSH (`ssh root@<n1-ip>`) or HDMI console.
+
+   > [!NOTE]
+   > **First USB boot takes longer:** On the very first boot, NixOS automatically expands the ext4 root partition to fill your USB drive (`Grow the root partition and filesystem to fill the SD card`). On a 32 GB+ or slower USB 2.0 flash drive, this can stay on that message for **1–3+ minutes** — do not unplug power while it runs. Subsequent boots are fast.
 4. *(Optional, for pure Wi-Fi setup)* Connect to Wi-Fi via `nmtui` or `nmcli` — `n1-install-emmc` migrates saved NetworkManager profiles to eMMC automatically:
    ```bash
    nmtui
@@ -81,7 +86,26 @@ What `n1-install-emmc` does automatically:
 3. Backs up the first 4 MiB onboard bootloader, writes the Phicomm N1 MBR layout (`68..580 MiB` FAT32 `BOOT_EMMC`, `800 MiB..100%` Btrfs `NIXOS_ROOT`), and restores the bootloader sectors (`0..444` and `1..8191`) without touching the new MBR table. *(Pass `--keep-partitions` if your eMMC already has an `armbian-install` MBR layout.)*
 4. Copies `emmc_autoscript`, `u-boot-n1.bin`, and `u-boot.emmc` onto `BOOT_EMMC`.
 5. Installs the bundled `emmc` NixOS closure offline with Btrfs `compress=zstd` (~730 MB used out of 6.5 GB).
-6. Writes `/root/.ssh/authorized_keys`, migrates any saved `nmtui` Wi-Fi profiles, and prompts for a local root password.
+6. Writes `/root/.ssh/authorized_keys`, migrates any saved `nmtui` Wi-Fi profiles, and sets the local root password if configured.
+
+<table>
+  <tr>
+    <th width="50%" align="center">1. Partition</th>
+    <th width="50%" align="center">2. SSH Keys</th>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="docs/images/installer-partition.webp" width="100%" alt="Partition strategy" /></td>
+    <td width="50%" align="center"><img src="docs/images/installer-ssh-keys.webp" width="100%" alt="SSH public key URL" /></td>
+  </tr>
+  <tr>
+    <th width="50%" align="center">3. Password</th>
+    <th width="50%" align="center">4. Confirm</th>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="docs/images/installer-password.webp" width="100%" alt="Root password" /></td>
+    <td width="50%" align="center"><img src="docs/images/installer-confirm.webp" width="100%" alt="Install confirmation" /></td>
+  </tr>
+</table>
 
 When finished:
 

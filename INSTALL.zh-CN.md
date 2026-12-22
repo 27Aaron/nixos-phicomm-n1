@@ -34,9 +34,11 @@ nix build .#packages.aarch64-linux.usbImage
 ```bash
 # macOS 示例（将 diskX 替换为你的外部磁盘编号）
 diskutil unmountDisk /dev/diskX
-zstd -d -c nixos-phicomm-n1-usb.img.zst | sudo dd of=/dev/rdiskX bs=4M status=progress
+zstd -d -f nixos-phicomm-n1-usb.img.zst -o /tmp/nixos-phicomm-n1-usb.img
+sudo dd if=/tmp/nixos-phicomm-n1-usb.img of=/dev/rdiskX bs=4M status=progress
 sync
 diskutil eject /dev/diskX
+rm -f /tmp/nixos-phicomm-n1-usb.img
 ```
 
 > [!WARNING]
@@ -54,7 +56,10 @@ diskutil eject /dev/diskX
    adb shell reboot update
    ```
    *（若此前已开启过多引导，直接插上 U 盘断电重通电即可。）*
-3. 通过 SSH（`ssh root@<n1-ip>`）或 HDMI 控制台使用 `root` / `phicomm-n1` 登录。
+3. 等待首次启动初始化完成，通过 SSH（`ssh root@<n1-ip>`）或 HDMI 控制台使用 `root` / `phicomm-n1` 登录。
+
+   > [!NOTE]
+   > **首次 U 盘启动等待提示：** 第一次开机时，NixOS 会自动执行 `Grow the root partition and filesystem to fill the SD card`（`resize2fs`）将 ext4 根分区扩容至整个 U 盘容量。大容量或低速 USB 2.0 U 盘在此步骤停留 **1～3 分钟以上**属正常现象，**切勿断电**，完成后即可登录，后续重启都会很快。
 4. *（可选，纯 Wi-Fi 使用时）* 先用 `nmtui` 或 `nmcli` 连上 Wi-Fi——`n1-install-emmc` 会把保存的 Wi-Fi 配置自动迁移到 eMMC：
    ```bash
    nmtui
@@ -81,7 +86,26 @@ n1-install-emmc --ssh-key-url https://github.com/<你的GitHub用户名>.keys
 3. 备份 eMMC 开头 4 MiB 原厂 bootloader，写入斐讯 N1 安全偏移 MBR 分区表（`68..580 MiB` FAT32 `BOOT_EMMC`，`800 MiB..100%` Btrfs `NIXOS_ROOT`），再将原厂 bootloader 精确还原回字节 `0..444` 与扇区 `1..8191`（不破坏新 MBR 分区表）。*（若 eMMC 已用 `armbian-install` 分过区，可加 `--keep-partitions` 保留现有分区表。）*
 4. 将 `emmc_autoscript`、`u-boot-n1.bin` 和 `u-boot.emmc` 写入 `BOOT_EMMC`。
 5. 离线安装预置的 `emmc` NixOS 闭包至 Btrfs `compress=zstd` 分区（6.5 GB 仅占约 730 MB）。
-6. 写入 `/root/.ssh/authorized_keys`、迁移已保存的 `nmtui` Wi-Fi 配置，并提示设置本地 root 密码。
+6. 写入 `/root/.ssh/authorized_keys`、迁移已保存的 `nmtui` Wi-Fi 配置，并应用设置的本地 root 密码。
+
+<table>
+  <tr>
+    <th width="50%" align="center">1. 分区策略</th>
+    <th width="50%" align="center">2. SSH 公钥</th>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="docs/images/installer-partition.webp" width="100%" alt="分区策略" /></td>
+    <td width="50%" align="center"><img src="docs/images/installer-ssh-keys.webp" width="100%" alt="拉取 SSH 公钥" /></td>
+  </tr>
+  <tr>
+    <th width="50%" align="center">3. 本地密码</th>
+    <th width="50%" align="center">4. 写入确认</th>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="docs/images/installer-password.webp" width="100%" alt="设置 root 密码" /></td>
+    <td width="50%" align="center"><img src="docs/images/installer-confirm.webp" width="100%" alt="安装确认" /></td>
+  </tr>
+</table>
 
 安装完成后关机：
 

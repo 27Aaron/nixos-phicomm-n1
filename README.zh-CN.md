@@ -94,6 +94,27 @@
 - [examples/README.md](examples/README.md)：下游独立 Flake 示例，复制后改公钥即可使用。
 - [docs/debug.zh-CN.md](docs/debug.zh-CN.md)：UART 串口调试、`>= V2.22` 降级、U 盘启动黑屏排查、Wi-Fi/蓝牙检查与 eMMC 救援。
 
+### `n1-install-emmc` TUI 预览
+
+<table>
+  <tr>
+    <th width="50%" align="center">1. 分区策略</th>
+    <th width="50%" align="center">2. SSH 公钥</th>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="docs/images/installer-partition.webp" width="100%" alt="分区策略" /></td>
+    <td width="50%" align="center"><img src="docs/images/installer-ssh-keys.webp" width="100%" alt="拉取 SSH 公钥" /></td>
+  </tr>
+  <tr>
+    <th width="50%" align="center">3. 本地密码</th>
+    <th width="50%" align="center">4. 写入确认</th>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="docs/images/installer-password.webp" width="100%" alt="设置 root 密码" /></td>
+    <td width="50%" align="center"><img src="docs/images/installer-confirm.webp" width="100%" alt="安装确认" /></td>
+  </tr>
+</table>
+
 请勿在 N1 本机编译（2 GB 内存易 OOM），始终在 `aarch64-linux` 构建机上构建并经 SSH 推送：
 
 ```bash
