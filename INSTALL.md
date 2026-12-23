@@ -134,8 +134,7 @@ For future updates, always build on an `aarch64-linux` host and push over SSH (n
 ```bash
 nixos-rebuild switch \
   --flake .#emmc \
-  --target-host root@<n1-ip> \
-  --build-host localhost
+  --target-host root@<n1-ip>
 ```
 
 For troubleshooting, `>= V2.22` downgrade, UART serial debugging, or USB rescue steps, see [docs/debug.md](docs/debug.md).

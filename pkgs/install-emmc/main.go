@@ -244,15 +244,10 @@ func run(args []string) error {
 	emmcSize := backend.BlockSizeHuman(emmcDev)
 
 	preloadedKeys, preloadedFPs := backend.LoadLocalAuthorizedKeys()
-	if opts.SSHKeyURL != "" && !useTUI {
-		fmt.Printf("==> Fetching SSH keys from %s...\n", opts.SSHKeyURL)
-		keys, fps, fetchErr := backend.FetchSSHKeys(context.Background(), opts.SSHKeyURL)
-		if fetchErr != nil {
-			return fmt.Errorf("could not load SSH keys from %s: %w", opts.SSHKeyURL, fetchErr)
+	if opts.SSHKeyURL != "" {
+		if !useTUI {
+			fmt.Printf("==> Fetching SSH keys from %s...\n", opts.SSHKeyURL)
 		}
-		preloadedKeys = keys
-		preloadedFPs = fps
-	} else if opts.SSHKeyURL != "" && useTUI {
 		keys, fps, fetchErr := backend.FetchSSHKeys(context.Background(), opts.SSHKeyURL)
 		if fetchErr != nil {
 			return fmt.Errorf("could not load SSH keys from %s: %w", opts.SSHKeyURL, fetchErr)
@@ -416,12 +411,44 @@ func runPlain(
 		}
 	}
 
+	rootPassword := ""
+	if isTTY && !opts.AssumeYes {
+		fmt.Println("\nLocal root password for HDMI/serial login (leave empty and press Enter to skip):")
+		for {
+			fmt.Print("Root password [skip]: ")
+			pw1Bytes, err := term.ReadPassword(os.Stdin.Fd())
+			fmt.Println()
+			if err != nil {
+				return fmt.Errorf("read root password: %w", err)
+			}
+			pw1 := string(pw1Bytes)
+			if pw1 == "" {
+				break
+			}
+			fmt.Print("Confirm root password: ")
+			pw2Bytes, err := term.ReadPassword(os.Stdin.Fd())
+			fmt.Println()
+			if err != nil {
+				return fmt.Errorf("confirm root password: %w", err)
+			}
+			if pw1 == string(pw2Bytes) {
+				rootPassword = pw1
+				break
+			}
+			fmt.Fprintln(os.Stderr, "Passwords do not match — please try again or press Enter to skip.")
+		}
+	}
+
 	hasBakedAuth := opts.CustomSystem != "" || backend.HasBakedSSHKeys(targetSystem)
 	if opts.AssumeYes {
 		if !hasBakedAuth && strings.TrimSpace(sshKeys) == "" {
 			return errors.New("refusing unattended install (--yes) without login credentials — pass --ssh-key-url https://..., populate /root/.ssh/authorized_keys, or pass a --system closure with SSH keys")
 		}
 	} else {
+		if !hasBakedAuth && strings.TrimSpace(sshKeys) == "" && rootPassword == "" {
+			fmt.Println("\nLOCKOUT WARNING: No SSH keys or local root password configured!")
+			fmt.Println("Default eMMC disables SSH password login — both SSH and local console login will be locked.")
+		}
 		fmt.Printf("Type YES to erase %s and install NixOS: ", emmcDev)
 		line, _ := reader.ReadString('\n')
 		if strings.TrimSpace(line) != "YES" {
@@ -440,6 +467,7 @@ func runPlain(
 		UbootDir:       ubootDir,
 		KeepPartitions: opts.KeepPartitions,
 		SSHKeys:        sshKeys,
+		RootPassword:   rootPassword,
 	}
 
 	stages := backend.BuildStages(cfg)

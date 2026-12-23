@@ -181,9 +181,11 @@ in
             "btrfs"
             "ext4"
           ];
-          # Load SoC watchdog before stage-2 PID 1 starts (so /dev/watchdog0 exists immediately)
-          # and pwm_meson + reset_gpio early so wifi32k/sdio-pwrseq don't stall in 10s deferred-probe timeout
+          # Load eMMC block driver early so /dev/mmcblk1p2 mounts without waiting for udev coldplug,
+          # SoC watchdog before stage-2 PID 1 starts (so /dev/watchdog0 exists immediately), and
+          # pwm_meson + reset_gpio early so wifi32k/sdio-pwrseq don't stall in 10s deferred-probe timeout
           kernelModules = [
+            "mmc_block"
             "meson_gxbb_wdt"
             "pwm_meson"
             "reset_gpio"
@@ -397,7 +399,7 @@ in
         coredump.settings.Coredump.MaxUse = lib.mkDefault "64M";
       };
 
-      # Disable man/groff/doc generators, desktop XDG caches, cellular ModemManager,
+      # Disable man/groff/doc generators, fontconfig/freetype, desktop XDG caches, cellular ModemManager,
       # and on-device rebuild tools (updates push remotely via --target-host; nixos-install & nixos-enter remain enabled)
       documentation = {
         enable = lib.mkDefault false;
@@ -406,6 +408,8 @@ in
         man.enable = lib.mkDefault false;
         nixos.enable = lib.mkDefault false;
       };
+
+      fonts.fontconfig.enable = lib.mkDefault false;
 
       xdg = {
         autostart.enable = lib.mkDefault false;

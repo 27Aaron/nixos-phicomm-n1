@@ -28,6 +28,15 @@ let
       "-s"
       "-w"
     ];
+    preCheck = ''
+      unformatted="$(find . -path ./vendor -prune -o -name '*.go' -exec gofmt -l {} +)"
+      if [ -n "$unformatted" ]; then
+        echo "Unformatted Go files:" >&2
+        echo "$unformatted" >&2
+        exit 1
+      fi
+      go vet ./...
+    '';
   };
 
   runtimePath = lib.makeBinPath [

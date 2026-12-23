@@ -92,7 +92,7 @@
 在 `aarch64-linux` 构建机上构建更新（避免在 2 GB 内存的 N1 本机编译），经 SSH 推送（如安装时选了 `ext4`，请改为 `.#emmc-ext4`）：
 
 ```bash
-nixos-rebuild switch --flake .#emmc --target-host root@<n1-ip> --build-host localhost
+nixos-rebuild switch --flake .#emmc --target-host root@<n1-ip>
 ```
 
 ## 仓库结构

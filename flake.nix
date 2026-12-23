@@ -65,6 +65,14 @@
         emmc-ext4-toplevel = self.nixosConfigurations.emmc-ext4.config.system.build.toplevel;
       };
 
-      formatter = forAllSystems (system: nixpkgs.legacyPackages.${system}.nixfmt);
+      formatter = forAllSystems (
+        system:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+        in
+        pkgs.writeShellScriptBin "nixfmt-tree" ''
+          exec ${lib.getExe pkgs.nixfmt-tree} --tree-root-file flake.nix "$@"
+        ''
+      );
     };
 }

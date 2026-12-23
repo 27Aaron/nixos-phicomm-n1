@@ -4,9 +4,10 @@
 
 ### ✨ Added
 - `hardware.phicommN1.ethernet.macAddress` to override `end0`'s MAC, with automatic persistent MAC derivation from the hardware serial when unset.
+- Local root password prompt and lockout warning in `n1-install-emmc --plain` mode.
 
 ### 🔄 Changed
-- Disabled `nix.optimise.automatic` by default to avoid ~1 GiB memory peaks for minimal space savings on 2 GB RAM compressed Btrfs systems.
+- Preloaded `mmc_block` in `initrd` to speed up eMMC root mounting, and disabled `fonts.fontconfig` and `nix.optimise.automatic` by default under `emmcOptimizations`.
 - Disabled SSH `KbdInteractiveAuthentication` in reference eMMC configs (keeping password login enabled on the USB installer).
 - Pre-created NOCOW `/var/log/journal` on Btrfs and seeded `systemd-timesyncd`'s clock in `n1-install-emmc` for cleaner first-boot behavior.
 
@@ -14,6 +15,8 @@
 - Preloaded `reset_gpio` in `initrd` to eliminate the 10-second `sdio-pwrseq` deferred-probe delay on Wi-Fi startup.
 - Blacklisted unused `btsdio` so BCM43455 SDIO function 3 no longer loads the kernel Bluetooth stack when Bluetooth is disabled.
 - Guarded `phicomm-n1-btrfs-scrub` stop cancellation to prevent spurious errors on normal completion, and marked unsupported `wifi-p2p` unmanaged in NetworkManager.
+- Cached network status across TUI renders and used UTF-8-safe width truncation in `n1-install-emmc`.
+- Removed broken `--build-host localhost` flags from `nixos-rebuild` remote update commands (fails under `nixos-rebuild-ng`).
 
 ## [0.2.0] - 2026-12-23
 

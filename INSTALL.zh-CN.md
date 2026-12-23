@@ -134,8 +134,7 @@ bluetoothctl show
 ```bash
 nixos-rebuild switch \
   --flake .#emmc \
-  --target-host root@<n1-ip> \
-  --build-host localhost
+  --target-host root@<n1-ip>
 ```
 
 遇到 `>= V2.22` 降级、黑屏排错、UART 串口调试或 U 盘救援需求，请参阅 [docs/debug.zh-CN.md](docs/debug.zh-CN.md)。

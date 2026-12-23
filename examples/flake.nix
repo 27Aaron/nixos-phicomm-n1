@@ -33,7 +33,7 @@
         };
 
         # 2. Internal 8GB eMMC system (Btrfs compress=zstd):
-        #    nixos-rebuild switch --flake .#n1-emmc --target-host root@<n1-ip> --build-host localhost
+        #    nixos-rebuild switch --flake .#n1-emmc --target-host root@<n1-ip>
         n1-emmc = nixpkgs.lib.nixosSystem {
           system = "aarch64-linux";
           modules = [

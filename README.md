@@ -92,7 +92,7 @@ See [INSTALL.md](INSTALL.md) for full steps, [examples/](examples/) for a downst
 Build updates on an `aarch64-linux` host (avoid building on the 2 GB N1) and push over SSH (use `.#emmc-ext4` if you installed with `ext4`):
 
 ```bash
-nixos-rebuild switch --flake .#emmc --target-host root@<n1-ip> --build-host localhost
+nixos-rebuild switch --flake .#emmc --target-host root@<n1-ip>
 ```
 
 ## Layout

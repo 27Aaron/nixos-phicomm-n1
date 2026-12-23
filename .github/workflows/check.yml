@@ -27,9 +27,7 @@ jobs:
         uses: DeterminateSystems/nix-installer-action@v23
 
       - name: Check formatting (nixfmt)
-        run: |
-          nix run --inputs-from . nixpkgs#nixfmt -- --check \
-            flake.nix modules/*.nix pkgs/*.nix hosts/*.nix examples/*.nix
+        run: nix fmt -- --ci
 
       - name: Verify CHANGELOG entry on release tags
         if: startsWith(github.ref, 'refs/tags/v')
@@ -48,12 +46,13 @@ jobs:
       - name: Check flake evaluation
         run: nix flake check --no-build
 
-      - name: Build firmware, uboot, and installer packages
+      - name: Build firmware, uboot, installer, and eMMC system
         run: |
           nix build \
             .#packages.aarch64-linux.firmware \
             .#packages.aarch64-linux.uboot \
             .#checks.aarch64-linux.install-emmc \
+            .#checks.aarch64-linux.emmc-toplevel \
             --no-link
 
       - name: Evaluate downstream examples flake

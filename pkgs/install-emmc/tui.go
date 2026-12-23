@@ -86,6 +86,35 @@ type installResultMsg struct {
 
 type installTickMsg time.Time
 
+type netStatusMsg struct {
+	online bool
+}
+
+func truncateWidth(s string, maxW int) string {
+	if maxW <= 0 || lipgloss.Width(s) <= maxW {
+		return s
+	}
+	if maxW <= 3 {
+		var b strings.Builder
+		for _, r := range s {
+			if lipgloss.Width(b.String()+string(r)) > maxW {
+				break
+			}
+			b.WriteRune(r)
+		}
+		return b.String()
+	}
+	limit := maxW - 3
+	var b strings.Builder
+	for _, r := range s {
+		if lipgloss.Width(b.String()+string(r)) > limit {
+			break
+		}
+		b.WriteRune(r)
+	}
+	return b.String() + "..."
+}
+
 type wizardParams struct {
 	Backend              Backend
 	Theme                Theme
@@ -116,6 +145,7 @@ type wizardModel struct {
 	stage             wizardStage
 	aborted           bool
 	powerOffRequested bool
+	netOnline         bool
 
 	// Step 1 state
 	partCursor     int // 0 = fresh, 1 = keep
@@ -215,6 +245,7 @@ func newWizardModel(p wizardParams) *wizardModel {
 		theme:           th,
 		width:           80,
 		height:          28,
+		netOnline:       p.Backend.HasNetwork(),
 		partCursor:      partCur,
 		keepPartitions:  p.KeepPartitions,
 		fsCursor:        fsCur,
@@ -341,6 +372,13 @@ func (m *wizardModel) waitNixDBCmd() tea.Cmd {
 	}
 }
 
+func (m *wizardModel) refreshNetworkCmd() tea.Cmd {
+	backend := m.p.Backend
+	return func() tea.Msg {
+		return netStatusMsg{online: backend.HasNetwork()}
+	}
+}
+
 func (m *wizardModel) canGoBack() bool {
 	switch m.stage {
 	case stagePartition:
@@ -398,10 +436,7 @@ func (m *wizardModel) sshModeOptions() []string {
 		if count == 0 {
 			count = len(strings.Split(strings.TrimSpace(m.sshKeys), "\n"))
 		}
-		src := m.sshSourceLabel
-		if len(src) > 34 {
-			src = src[:31] + "..."
-		}
+		src := truncateWidth(m.sshSourceLabel, 34)
 		label := fmt.Sprintf("Keep loaded SSH keys (%d verified)", count)
 		if src != "" {
 			label = fmt.Sprintf("Keep loaded SSH keys (%d from %s)", count, src)
@@ -429,9 +464,11 @@ func (m *wizardModel) startSSHFetch(url string) tea.Cmd {
 		return nil
 	}
 	if !m.p.Backend.HasNetwork() {
+		m.netOnline = false
 		m.sshErr = "No default network route detected. Connect Ethernet or run 'nmtui' first."
 		return nil
 	}
+	m.netOnline = true
 
 	ctx, cancel := context.WithCancel(context.Background())
 	m.fetchCancel = cancel
@@ -581,6 +618,10 @@ func (m *wizardModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 
+	case netStatusMsg:
+		m.netOnline = msg.online
+		return m, nil
+
 	case spinner.TickMsg:
 		if m.stage == stageWaitNixDB || m.sshFetching || m.stage == stageInstalling {
 			var cmd tea.Cmd
@@ -647,10 +688,12 @@ func (m *wizardModel) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.keepPartitions = m.partCursor == 1
 			if m.p.CanChooseFS {
 				m.stage = stageFilesystem
-			} else {
-				m.stage = stageSSHMode
+				m.syncFocus()
+				return m, nil
 			}
+			m.stage = stageSSHMode
 			m.syncFocus()
+			return m, m.refreshNetworkCmd()
 		case "q":
 			m.aborted = true
 			return m, tea.Quit
@@ -681,6 +724,7 @@ func (m *wizardModel) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			}
 			m.stage = stageSSHMode
 			m.syncFocus()
+			return m, m.refreshNetworkCmd()
 		}
 		return m, nil
 
@@ -940,9 +984,8 @@ func (m *wizardModel) renderHeaderCard(compact bool) string {
 		modeTag = "Dry-Run Preview"
 	}
 
-	netOnline := m.p.Backend.HasNetwork()
 	netStyled := sWarn.Bold(true).Render("offline")
-	if netOnline {
+	if m.netOnline {
 		netStyled = sSuccess.Bold(true).Render("online")
 	}
 
@@ -1146,9 +1189,7 @@ func (m *wizardModel) renderBody(compact bool) string {
 					fpLines = append(fpLines, sMuted.Render(fmt.Sprintf("... +%d more key(s)", len(fps)-maxFPs)))
 					break
 				}
-				if len(fp) > fpMaxW && fpMaxW > 6 {
-					fp = fp[:fpMaxW-3] + "..."
-				}
+				fp = truncateWidth(fp, fpMaxW)
 				fpLines = append(fpLines, sText.Render(fp))
 			}
 			blocks = append(blocks, m.renderRoundedCard(th.Success, 0, fpLines...))
@@ -1228,10 +1269,7 @@ func (m *wizardModel) renderBody(compact bool) string {
 				cardLines = append(cardLines, "")
 			}
 			for _, dl := range strings.Split(m.diskSummary, "\n") {
-				maxW := boxW - 8
-				if len(dl) > maxW && maxW > 8 {
-					dl = dl[:maxW-3] + "..."
-				}
+				dl = truncateWidth(dl, boxW-8)
 				cardLines = append(cardLines, sText.Render(dl))
 			}
 		}
@@ -1265,10 +1303,7 @@ func (m *wizardModel) renderBody(compact bool) string {
 		var errLines []string
 		errLines = append(errLines, sAccent.Bold(true).Render("✗ Installation Failed"))
 		for _, l := range strings.Split(errText, "\n") {
-			maxW := boxW - 8
-			if len(l) > maxW && maxW > 8 {
-				l = l[:maxW-3] + "..."
-			}
+			l = truncateWidth(l, boxW-8)
 			errLines = append(errLines, sHeader.Render(l))
 		}
 		card := m.renderRoundedCard(th.Accent, 0, errLines...)
@@ -1319,10 +1354,7 @@ func (m *wizardModel) footerHint() string {
 
 func (m *wizardModel) renderFooter() string {
 	th := m.theme
-	hint := m.footerHint()
-	if lipgloss.Width(hint) > m.width && m.width > 4 {
-		hint = hint[:m.width-3] + "..."
-	}
+	hint := truncateWidth(m.footerHint(), m.width)
 	return lipgloss.NewStyle().
 		Background(th.Surface).
 		Foreground(th.Muted).

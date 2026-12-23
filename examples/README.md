@@ -29,6 +29,5 @@ Once installed to the internal 8GB eMMC (see the root [README.md](../README.md))
 ```bash
 nixos-rebuild switch \
   --flake .#n1-emmc \
-  --target-host root@<n1-ip> \
-  --build-host localhost
+  --target-host root@<n1-ip>
 ```

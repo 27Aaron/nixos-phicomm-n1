@@ -4,8 +4,10 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 )
 
 func keyPress(code rune, text string) tea.KeyPressMsg {
@@ -204,6 +206,62 @@ func TestCardBorderAlignmentAndPreview(t *testing.T) {
 	}
 	if len(leftCols) != 1 {
 		t.Fatalf("expected all stacked cards to align on a single left column, got columns: %v", leftCols)
+	}
+}
+
+func TestTruncateWidthPreservesUTF8(t *testing.T) {
+	samples := []string{
+		"↑/↓ Navigate · Enter Select · Esc Back · Ctrl+C Abort",
+		"←/→ Choose · Enter Confirm · 1-3 Edit Step · Esc Back · Ctrl+C Abort",
+		"中文路径/测试字符串/nixos-phicomm-n1",
+	}
+	for _, s := range samples {
+		for _, maxW := range []int{3, 8, 15, 24, 40} {
+			got := truncateWidth(s, maxW)
+			if !utf8.ValidString(got) {
+				t.Fatalf("truncateWidth(%q, %d) produced invalid UTF-8: %q", s, maxW, got)
+			}
+			if w := lipgloss.Width(got); w > maxW {
+				t.Fatalf("truncateWidth(%q, %d) width=%d exceeds %d: %q", s, maxW, w, maxW, got)
+			}
+		}
+	}
+}
+
+type countingNetBackend struct {
+	*DryRunBackend
+	hasNetCalls int
+}
+
+func (c *countingNetBackend) HasNetwork() bool {
+	c.hasNetCalls++
+	return c.DryRunBackend.HasNetwork()
+}
+
+func TestViewCachesNetworkStatusWithoutPerFrameProbes(t *testing.T) {
+	cb := &countingNetBackend{DryRunBackend: NewDryRunBackend()}
+	m := newWizardModel(wizardParams{
+		Backend:            cb,
+		Theme:              LoadTheme(),
+		EmmcDev:            "/dev/mmcblk1",
+		EmmcSize:           "7.3G",
+		PartBoot:           "/dev/mmcblk1p1",
+		PartRoot:           "/dev/mmcblk1p2",
+		DefaultSystemBtrfs: "/nix/store/mock-btrfs",
+		DefaultSystemExt4:  "/nix/store/mock-ext4",
+		UbootDir:           "/nix/store/mock-uboot",
+		InitialFS:          "btrfs",
+		CanChooseFS:        true,
+		DryRun:             true,
+	})
+	if cb.hasNetCalls != 1 {
+		t.Fatalf("expected 1 initial HasNetwork call, got %d", cb.hasNetCalls)
+	}
+	for i := 0; i < 20; i++ {
+		_ = m.View()
+	}
+	if cb.hasNetCalls != 1 {
+		t.Fatalf("View() must not probe HasNetwork on render; got %d calls", cb.hasNetCalls)
 	}
 }
 
