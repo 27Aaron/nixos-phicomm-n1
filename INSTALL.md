@@ -88,24 +88,10 @@ What `n1-install-emmc` does automatically:
 5. Installs the matching bundled NixOS closure offline (Btrfs `compress=zstd` uses ~730 MB out of 6.5 GB; `ext4` uses ~1.1–1.3 GB).
 6. Writes `/root/.ssh/authorized_keys`, migrates any saved `nmtui` Wi-Fi profiles, and sets the local root password if configured.
 
-<table>
-  <tr>
-    <th width="50%" align="center">1. Partition</th>
-    <th width="50%" align="center">2. SSH Keys</th>
-  </tr>
-  <tr>
-    <td width="50%" align="center"><img src="docs/images/installer-partition.webp" width="100%" alt="Partition strategy" /></td>
-    <td width="50%" align="center"><img src="docs/images/installer-ssh-keys.webp" width="100%" alt="SSH public key URL" /></td>
-  </tr>
-  <tr>
-    <th width="50%" align="center">3. Password</th>
-    <th width="50%" align="center">4. Confirm</th>
-  </tr>
-  <tr>
-    <td width="50%" align="center"><img src="docs/images/installer-password.webp" width="100%" alt="Root password" /></td>
-    <td width="50%" align="center"><img src="docs/images/installer-confirm.webp" width="100%" alt="Install confirmation" /></td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/images/installer.webp" width="680" alt="n1-install-emmc interactive TUI installer walkthrough" /><br />
+  <sub>n1-install-emmc interactive TUI · Btrfs / ext4 · HTTPS SSH keys · step-back navigation &amp; live progress</sub>
+</p>
 
 When finished:
 

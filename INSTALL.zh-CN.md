@@ -88,24 +88,10 @@ n1-install-emmc --fs ext4 --ssh-key-url https://github.com/<你的GitHub用户�
 5. 离线安装对应的预置 NixOS 闭包（Btrfs `compress=zstd` 在 6.5 GB 根分区仅占约 730 MB；`ext4` 约占 1.1–1.3 GB）。
 6. 写入 `/root/.ssh/authorized_keys`、迁移已保存的 `nmtui` Wi-Fi 配置，并应用设置的本地 root 密码。
 
-<table>
-  <tr>
-    <th width="50%" align="center">1. 分区策略</th>
-    <th width="50%" align="center">2. SSH 公钥</th>
-  </tr>
-  <tr>
-    <td width="50%" align="center"><img src="docs/images/installer-partition.webp" width="100%" alt="分区策略" /></td>
-    <td width="50%" align="center"><img src="docs/images/installer-ssh-keys.webp" width="100%" alt="拉取 SSH 公钥" /></td>
-  </tr>
-  <tr>
-    <th width="50%" align="center">3. 本地密码</th>
-    <th width="50%" align="center">4. 写入确认</th>
-  </tr>
-  <tr>
-    <td width="50%" align="center"><img src="docs/images/installer-password.webp" width="100%" alt="设置 root 密码" /></td>
-    <td width="50%" align="center"><img src="docs/images/installer-confirm.webp" width="100%" alt="安装确认" /></td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/images/installer.webp" width="680" alt="n1-install-emmc 全屏交互式 TUI 安装向导演示" /><br />
+  <sub>n1-install-emmc 全屏交互式 TUI · Btrfs / ext4 · HTTPS 拉取公钥 · 随时回退与实时安装进度</sub>
+</p>
 
 安装完成后关机：
 

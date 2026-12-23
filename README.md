@@ -83,24 +83,10 @@ NixOS flake for the **Phicomm N1 (Amlogic S905D)** with mainline kernel support,
 
 See [INSTALL.md](INSTALL.md) for full steps, [examples/](examples/) for a downstream flake template, and [docs/debug.md](docs/debug.md) for `>= V2.22` downgrade, UART serial debugging, and recovery.
 
-<table>
-  <tr>
-    <th width="50%" align="center">1. Partition</th>
-    <th width="50%" align="center">2. SSH Keys</th>
-  </tr>
-  <tr>
-    <td width="50%" align="center"><img src="docs/images/installer-partition.webp" width="100%" alt="Partition strategy" /></td>
-    <td width="50%" align="center"><img src="docs/images/installer-ssh-keys.webp" width="100%" alt="SSH public key URL" /></td>
-  </tr>
-  <tr>
-    <th width="50%" align="center">3. Password</th>
-    <th width="50%" align="center">4. Confirm</th>
-  </tr>
-  <tr>
-    <td width="50%" align="center"><img src="docs/images/installer-password.webp" width="100%" alt="Root password" /></td>
-    <td width="50%" align="center"><img src="docs/images/installer-confirm.webp" width="100%" alt="Install confirmation" /></td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/images/installer.webp" width="680" alt="n1-install-emmc interactive TUI installer walkthrough" /><br />
+  <sub>n1-install-emmc interactive TUI · Btrfs / ext4 · HTTPS SSH keys · step-back navigation &amp; live progress</sub>
+</p>
 
 Build updates on an `aarch64-linux` host (avoid building on the 2 GB N1) and push over SSH (use `.#emmc-ext4` if you installed with `ext4`):
 

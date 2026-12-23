@@ -83,24 +83,10 @@
 
 完整步骤见 [INSTALL.zh-CN.md](INSTALL.zh-CN.md)，下游模板见 [examples/](examples/)，`>= V2.22` 降级、UART 串口与救援见 [docs/debug.zh-CN.md](docs/debug.zh-CN.md)。
 
-<table>
-  <tr>
-    <th width="50%" align="center">1. 分区策略</th>
-    <th width="50%" align="center">2. SSH 公钥</th>
-  </tr>
-  <tr>
-    <td width="50%" align="center"><img src="docs/images/installer-partition.webp" width="100%" alt="分区策略" /></td>
-    <td width="50%" align="center"><img src="docs/images/installer-ssh-keys.webp" width="100%" alt="拉取 SSH 公钥" /></td>
-  </tr>
-  <tr>
-    <th width="50%" align="center">3. 本地密码</th>
-    <th width="50%" align="center">4. 写入确认</th>
-  </tr>
-  <tr>
-    <td width="50%" align="center"><img src="docs/images/installer-password.webp" width="100%" alt="设置 root 密码" /></td>
-    <td width="50%" align="center"><img src="docs/images/installer-confirm.webp" width="100%" alt="安装确认" /></td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/images/installer.webp" width="680" alt="n1-install-emmc 全屏交互式 TUI 安装向导演示" /><br />
+  <sub>n1-install-emmc 全屏交互式 TUI · Btrfs / ext4 · HTTPS 拉取公钥 · 随时回退与实时安装进度</sub>
+</p>
 
 在 `aarch64-linux` 构建机上构建更新（避免在 2 GB 内存的 N1 本机编译），经 SSH 推送（如安装时选了 `ext4`，请改为 `.#emmc-ext4`）：
 
