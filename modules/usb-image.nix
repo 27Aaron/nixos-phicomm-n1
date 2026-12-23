@@ -38,12 +38,23 @@ in
     # the ~600MB linux-firmware package when building a minimal N1 USB image.
     hardware.enableAllHardware = lib.mkOverride 90 false;
 
-    image.baseName = lib.mkDefault "nixos-phicomm-n1-usb";
+    image = {
+      baseName = lib.mkDefault "nixos-phicomm-n1-usb";
+      extension = lib.mkForce "img.zst";
+    };
 
     environment.systemPackages = [ installEmmcPkg ];
 
     sdImage = {
-      compressImage = lib.mkDefault true;
+      # Skip sd-image.nix's intermediate rootfs compress+decompress pass and bare zstd -3,
+      # compressing the final image once with a 128 MiB long-range deduplication window
+      # (natively supported by plain `zstd -d` without extra flags).
+      compressImage = false;
+
+      postBuildCommands = ''
+        ${pkgs.zstd}/bin/zstd -T$NIX_BUILD_CORES -19 --ultra --long=27 --rm "$img"
+        sed -i 's/\.img$/.img.zst/' "$out/nix-support/hydra-build-products"
+      '';
 
       # Pre-bundle the eMMC system closure(s) when configured (shared store paths deduplicate automatically)
       storePaths =

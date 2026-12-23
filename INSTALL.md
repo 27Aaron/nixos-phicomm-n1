@@ -29,7 +29,7 @@ Download `nixos-phicomm-n1-usb.img.zst` from [GitHub Releases](https://github.co
 nix build .#packages.aarch64-linux.usbImage
 ```
 
-Decompress and flash the image (~490 MB compressed) to your USB drive:
+Decompress and flash the image (~360 MB compressed) to your USB drive:
 
 ```bash
 # macOS example (replace diskX with your actual external disk)
@@ -85,7 +85,7 @@ What `n1-install-emmc` does automatically:
 2. Lets you choose partitioning mode and root filesystem (`btrfs` with `compress=zstd` by default, or `ext4`), optionally fetch & validate SSH keys from an HTTPS URL, and set a local root password.
 3. Backs up the first 4 MiB onboard bootloader, writes the Phicomm N1 MBR layout (`68..580 MiB` FAT32 `BOOT_EMMC`, `800 MiB..100%` Btrfs/ext4 `NIXOS_ROOT`), and restores the bootloader sectors (`0..444` and `1..8191`) without touching the new MBR table. *(Pass `--keep-partitions` if your eMMC already has an `armbian-install` MBR layout.)*
 4. Copies `emmc_autoscript` and `u-boot.emmc` onto `BOOT_EMMC`.
-5. Installs the matching bundled NixOS closure offline (Btrfs `compress=zstd` uses ~730 MB out of 6.5 GB; `ext4` uses ~1.1–1.3 GB).
+5. Installs the matching bundled NixOS closure offline (Btrfs `compress=zstd` uses ~620 MB out of 6.5 GB; `ext4` uses ~1.1 GB).
 6. Writes `/root/.ssh/authorized_keys`, migrates any saved `nmtui` Wi-Fi profiles, and sets the local root password if configured.
 
 <p align="center">

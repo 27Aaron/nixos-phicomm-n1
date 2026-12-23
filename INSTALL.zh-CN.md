@@ -29,7 +29,7 @@
 nix build .#packages.aarch64-linux.usbImage
 ```
 
-在宿主机解压并写入镜像（压缩后约 490 MB）到 U 盘：
+在宿主机解压并写入镜像（压缩后约 360 MB）到 U 盘：
 
 ```bash
 # macOS 示例（将 diskX 替换为你的外部磁盘编号）
@@ -85,7 +85,7 @@ n1-install-emmc --fs ext4 --ssh-key-url https://github.com/<你的GitHub用户�
 2. 引导选择分区策略与根文件系统（默认 Btrfs `compress=zstd`，可选 `ext4`）、可选从 HTTPS 链接拉取并校验 SSH 公钥、以及设置本地 root 密码。
 3. 备份 eMMC 开头 4 MiB 原厂 bootloader，写入斐讯 N1 安全偏移 MBR 分区表（`68..580 MiB` FAT32 `BOOT_EMMC`，`800 MiB..100%` Btrfs/ext4 `NIXOS_ROOT`），再将原厂 bootloader 精确还原回字节 `0..444` 与扇区 `1..8191`（不破坏新 MBR 分区表）。*（若 eMMC 已用 `armbian-install` 分过区，可加 `--keep-partitions` 保留现有分区表。）*
 4. 将 `emmc_autoscript` 和 `u-boot.emmc` 写入 `BOOT_EMMC`。
-5. 离线安装对应的预置 NixOS 闭包（Btrfs `compress=zstd` 在 6.5 GB 根分区仅占约 730 MB；`ext4` 约占 1.1–1.3 GB）。
+5. 离线安装对应的预置 NixOS 闭包（Btrfs `compress=zstd` 在 6.5 GB 根分区仅占约 620 MB；`ext4` 约占 1.1 GB）。
 6. 写入 `/root/.ssh/authorized_keys`、迁移已保存的 `nmtui` Wi-Fi 配置，并应用设置的本地 root 密码。
 
 <p align="center">

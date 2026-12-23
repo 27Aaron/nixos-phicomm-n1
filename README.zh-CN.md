@@ -26,7 +26,7 @@
 面向 **斐讯 N1（Amlogic S905D）** 的 NixOS Flake，提供主线内核支持、BCM43455 无线固件及声明式 USB / eMMC 安装流程。
 
 - **链式 Distro Boot：** 原厂 Amlogic U-Boot 加载 `u-boot-n1.bin`（`u-boot.ext` / `u-boot.emmc`）引导 NixOS `/extlinux/extlinux.conf`，已实机验证 Linux `6.18` / `7.3`。
-- **适配 8 GB eMMC：** 仅保留 `*phicomm-n1*.dtb`（`/boot` 约 98 MB），跳过 `linux-firmware`（~600 MB）与 `nixpkgs` 源码树（~400 MB）；默认 `emmc` 镜像在 Btrfs `compress=zstd` 下约占 730 MB。
+- **适配 8 GB eMMC：** 仅保留 `*phicomm-n1*.dtb`（`/boot` 约 98 MB），跳过 `linux-firmware`（~600 MB）与 `nixpkgs` 源码树（~400 MB）；默认 `emmc` 镜像在 Btrfs `compress=zstd` 下约占 620 MB（U 盘安装镜像压缩后约 360 MB）。
 - **开箱无线支持：** 从 `raspberrypiWirelessFirmware` 提取约 680 KB BCM43455 Wi-Fi/蓝牙固件，并内联 `uart_A` 蓝牙设备树 Overlay。
 
 ## 硬件支持

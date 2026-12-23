@@ -26,7 +26,7 @@
 NixOS flake for the **Phicomm N1 (Amlogic S905D)** with mainline kernel support, BCM43455 wireless firmware, and a declarative USB-to-eMMC installer.
 
 - **Chainloaded Distro Boot:** stock Amlogic U-Boot loads `u-boot-n1.bin` (`u-boot.ext` / `u-boot.emmc`) to boot NixOS `/extlinux/extlinux.conf` on Linux `6.18` / `7.3`.
-- **8 GB eMMC footprint:** filters DTBs to `*phicomm-n1*.dtb` (~98 MB `/boot`), skips `linux-firmware` (~600 MB) and bundled `nixpkgs` (~400 MB); minimal `emmc` image uses ~730 MB on Btrfs `compress=zstd`.
+- **8 GB eMMC footprint:** filters DTBs to `*phicomm-n1*.dtb` (~98 MB `/boot`), skips `linux-firmware` (~600 MB) and bundled `nixpkgs` (~400 MB); minimal `emmc` image uses ~620 MB on Btrfs `compress=zstd` (~360 MB USB `.img.zst`).
 - **Wireless out of the box:** ~680 KB BCM43455 Wi-Fi/Bluetooth firmware from `raspberrypiWirelessFirmware` plus an inline `uart_A` Bluetooth DT overlay.
 
 ## Hardware

@@ -12,6 +12,12 @@ let
     enableBluetooth = cfg.bluetooth.enable;
     wifiMac = cfg.wifi.macAddress;
   };
+  btrfsScrubMounts =
+    let
+      btrfsFs = lib.filter (fs: fs.fsType == "btrfs") (lib.attrValues config.fileSystems);
+      byDevice = lib.groupBy (fs: fs.device) btrfsFs;
+    in
+    lib.mapAttrsToList (_dev: fss: (builtins.head fss).mountPoint) byDevice;
 in
 {
   options.hardware.phicommN1 = {
@@ -253,25 +259,79 @@ in
         tmp.cleanOnBoot = lib.mkDefault true;
       };
 
-      # Protect SSH responsiveness via PSI pressure on 2GB RAM (avoid root.slice swap-kill with zram swappiness=180)
-      # and cap crash dumps on 8GB eMMC
+      # Protect SSH responsiveness via PSI pressure on 2GB RAM (avoid root.slice swap-kill with zram swappiness=180),
+      # cap crash dumps, and schedule a zero-Python monthly Btrfs scrub (avoiding the ~141 MiB python3 closure)
       systemd = {
         oomd = {
           enableSystemSlice = lib.mkDefault true;
           enableUserSlices = lib.mkDefault true;
         };
-        services.sshd =
-          lib.mkIf (config.services.openssh.enable && !config.services.openssh.startWhenNeeded)
+        services = {
+          sshd = lib.mkIf (config.services.openssh.enable && !config.services.openssh.startWhenNeeded) {
+            serviceConfig = {
+              ManagedOOMPreference = lib.mkDefault "avoid";
+              OOMScoreAdjust = lib.mkDefault (-500);
+            };
+          };
+          phicomm-n1-btrfs-scrub =
+            lib.mkIf (btrfsScrubMounts != [ ] && !config.services.btrfs.autoScrub.enable)
+              {
+                description = "Monthly Btrfs scrub";
+                after = [ "local-fs.target" ];
+                unitConfig.RequiresMountsFor = btrfsScrubMounts;
+                serviceConfig = {
+                  Type = "oneshot";
+                  Nice = 19;
+                  IOSchedulingClass = "idle";
+                  ExecStart = map (
+                    mp: "${pkgs.btrfs-progs}/bin/btrfs scrub start -B ${lib.escapeShellArg mp}"
+                  ) btrfsScrubMounts;
+                  ExecStop = map (
+                    mp: "-${pkgs.btrfs-progs}/bin/btrfs scrub cancel ${lib.escapeShellArg mp}"
+                  ) btrfsScrubMounts;
+                };
+              };
+        };
+        timers.phicomm-n1-btrfs-scrub =
+          lib.mkIf (btrfsScrubMounts != [ ] && !config.services.btrfs.autoScrub.enable)
             {
-              serviceConfig = {
-                ManagedOOMPreference = lib.mkDefault "avoid";
-                OOMScoreAdjust = lib.mkDefault (-500);
+              description = "Monthly Btrfs scrub timer";
+              wantedBy = [ "timers.target" ];
+              timerConfig = {
+                OnCalendar = "monthly";
+                Persistent = true;
+                RandomizedDelaySec = "6h";
               };
             };
         coredump.settings.Coredump.MaxUse = lib.mkDefault "64M";
       };
 
-      documentation.enable = lib.mkDefault false;
+      # Disable man/groff/doc generators, desktop XDG caches, cellular ModemManager,
+      # and on-device rebuild tools (updates push remotely via --target-host; nixos-install & nixos-enter remain enabled)
+      documentation = {
+        enable = lib.mkDefault false;
+        doc.enable = lib.mkDefault false;
+        info.enable = lib.mkDefault false;
+        man.enable = lib.mkDefault false;
+        nixos.enable = lib.mkDefault false;
+      };
+
+      xdg = {
+        autostart.enable = lib.mkDefault false;
+        icons.enable = lib.mkDefault false;
+        mime.enable = lib.mkDefault false;
+        sounds.enable = lib.mkDefault false;
+      };
+
+      # Override networkmanager.nix's mkDefault (priority 1000) while still allowing explicit user `= true` (priority 100)
+      networking.modemmanager.enable = lib.mkOverride 900 false;
+
+      system.tools = {
+        nixos-build-vms.enable = lib.mkDefault false;
+        nixos-generate-config.enable = lib.mkDefault false;
+        nixos-option.enable = lib.mkDefault false;
+        nixos-rebuild.enable = lib.mkDefault false;
+      };
 
       # Avoid pulling the ~600MB linux-firmware package onto an 8GB eMMC by default
       hardware.enableRedistributableFirmware = lib.mkDefault false;
@@ -303,13 +363,6 @@ in
 
       services = {
         fstrim.enable = lib.mkDefault true;
-
-        btrfs.autoScrub =
-          lib.mkIf (lib.any (fs: fs.fsType == "btrfs") (lib.attrValues config.fileSystems))
-            {
-              enable = lib.mkDefault true;
-              interval = lib.mkDefault "monthly";
-            };
 
         # Persist bounded journald logs (for post-reboot/watchdog diagnostics) with relaxed sync interval for eMMC longevity
         journald.settings.Journal = {
