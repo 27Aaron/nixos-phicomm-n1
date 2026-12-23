@@ -47,8 +47,8 @@ runCommand "phicomm-n1-uboot"
     mkdir -p "$out"
 
     cp "${uBootN1}" "$out/u-boot-n1.bin"
-    cp "${uBootN1}" "$out/u-boot.ext"
-    cp "${uBootN1}" "$out/u-boot.emmc"
+    ln -s u-boot-n1.bin "$out/u-boot.ext"
+    ln -s u-boot-n1.bin "$out/u-boot.emmc"
 
     mkimage -C none -A arm -T script -d "${amlAutoscriptCmd}" "$out/aml_autoscript"
     mkimage -C none -A arm -T script -d "${s905AutoscriptCmd}" "$out/s905_autoscript"

@@ -56,11 +56,9 @@ in
       firmwarePartitionName = lib.mkDefault "BOOT";
 
       populateFirmwareCommands = ''
-        cp ${n1Uboot}/aml_autoscript firmware/
-        cp ${n1Uboot}/s905_autoscript firmware/
-        cp ${n1Uboot}/emmc_autoscript firmware/
-        cp ${n1Uboot}/u-boot-n1.bin firmware/
-        cp ${n1Uboot}/u-boot.ext firmware/
+        cp -L ${n1Uboot}/aml_autoscript firmware/
+        cp -L ${n1Uboot}/s905_autoscript firmware/
+        cp -L ${n1Uboot}/u-boot.ext firmware/
       '';
 
       # Partition 2 (ext4, marked bootable by sd-image.nix) holds /boot/extlinux/extlinux.conf
