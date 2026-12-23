@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-23
+
 ### ✨ Added
 - `templates.default` so downstream repositories can be scaffolded with `nix flake new -t github:27Aaron/nixos-phicomm-n1`.
 - `hardware.phicommN1.ethernet.macAddress` to override `end0`'s MAC, with automatic persistent MAC derivation from the hardware serial when unset.
@@ -55,7 +57,8 @@
 - Offline `n1-install-emmc` TUI wizard to install NixOS onto internal 8 GB eMMC while preserving the stock bootloader and Wi-Fi profiles.
 - Downstream `examples/` flake template and bilingual installation and troubleshooting guides.
 
-[Unreleased]: https://github.com/27Aaron/nixos-phicomm-n1/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/27Aaron/nixos-phicomm-n1/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/27Aaron/nixos-phicomm-n1/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/27Aaron/nixos-phicomm-n1/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/27Aaron/nixos-phicomm-n1/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/27Aaron/nixos-phicomm-n1/releases/tag/v0.1.0

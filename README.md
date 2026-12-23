@@ -1,6 +1,10 @@
 <h3 align="center">nixos-phicomm-n1</h3>
 
 <p align="center">
+  NixOS flake for the <strong>Phicomm N1 (Amlogic S905D)</strong>: mainline Linux, BCM43455 wireless firmware, and an offline USB-to-eMMC installer.
+</p>
+
+<p align="center">
   <img src="https://raw.githubusercontent.com/27Aaron/27Aaron/main/assets/dividers/laser.svg" width="520" alt="" />
 </p>
 
@@ -14,40 +18,59 @@
 
 <p align="center">
   English · <a href="README.zh-CN.md">简体中文</a>
+  &nbsp;|&nbsp;
+  <a href="INSTALL.md">Install Guide</a> ·
+  <a href="docs/debug.md">Troubleshooting</a> ·
+  <a href="CHANGELOG.md">Changelog</a> ·
+  <a href="https://github.com/27Aaron/nixos-phicomm-n1/releases">Releases</a>
 </p>
 
 <p align="center">
   <img src="docs/images/fastfetch.webp" width="680" alt="NixOS 27.05 running Linux 7.3.9 on Phicomm N1" /><br />
-  <sub>NixOS 27.05 (Linux 7.3.9) on Phicomm N1 · tmpfs root · 512 MiB zram · Btrfs eMMC</sub>
+  <sub>Phicomm N1 running NixOS 27.05 (Linux 7.3.9) with tmpfs root, 512 MiB zram, and Btrfs eMMC</sub>
 </p>
 
-## Overview
+## Highlights
 
-NixOS flake for the **Phicomm N1 (Amlogic S905D)** with mainline kernel support, BCM43455 wireless firmware, and a declarative USB-to-eMMC installer.
+- **Chainloaded Distro Boot:** Stock Amlogic U-Boot loads `u-boot-n1.bin` (`u-boot.ext` / `u-boot.emmc`) to boot mainline NixOS `/extlinux/extlinux.conf` on Linux `6.18` / `7.3`, with atomic eMMC U-Boot sync on rebuilds.
+- **Tuned for 2 GB RAM & 8 GB eMMC:** Filters DTBs to `*phicomm-n1*.dtb` (~98 MB `/boot`), skips `linux-firmware` (~600 MB) and bundled `nixpkgs` (~400 MB), and fits a full Btrfs `compress=zstd` install in ~620 MB (~360 MB compressed USB `.img.zst`).
+- **Offline eMMC TUI Installer:** Single-binary Go (`BubbleTea v2`) `n1-install-emmc` writes Btrfs or ext4 offline while preserving the onboard bootloader, migrating `nmtui` Wi-Fi profiles, and importing SSH keys over HTTPS.
+- **Complete Hardware Integration:** Persistent per-device GbE MAC from hardware serial, ~680 KB BCM43455 Wi-Fi/Bluetooth firmware, 60s hardware watchdog, and opt-in `headless`, `media`, `usbOtg`, and `led` profiles.
 
-- **Chainloaded Distro Boot:** stock Amlogic U-Boot loads `u-boot-n1.bin` (`u-boot.ext` / `u-boot.emmc`) to boot NixOS `/extlinux/extlinux.conf` on Linux `6.18` / `7.3`.
-- **8 GB eMMC footprint:** filters DTBs to `*phicomm-n1*.dtb` (~98 MB `/boot`), skips `linux-firmware` (~600 MB) and bundled `nixpkgs` (~400 MB); minimal `emmc` image uses ~620 MB on Btrfs `compress=zstd` (~360 MB USB `.img.zst`).
-- **Wireless out of the box:** ~680 KB BCM43455 Wi-Fi/Bluetooth firmware from `raspberrypiWirelessFirmware` plus an inline `uart_A` Bluetooth DT overlay.
+## Quick Start
 
-## Hardware
+### 1. Install onto Internal eMMC
 
-| Component | Verified Notes |
-|---|---|
-| CPU / RAM | Amlogic S905D (`aarch64-linux`), 2 GB DDR3 + tuned zram + 60s hardware watchdog |
-| Ethernet | `amlogic/meson-gxl-s905d-phicomm-n1.dtb` (`end0`, IPv4 + IPv6) |
-| eMMC (8 GB) | `/dev/mmcblk1`, 512 MiB FAT32 `/boot` + Btrfs `compress=zstd` (default) or `ext4` |
-| USB 2.0 / HDMI | USB boot, rootfs, HID peripherals, native `tty0` console |
-| Wi-Fi / Bluetooth | BCM43455 Wi-Fi (2.4/5 GHz, optional MAC override); opt-in Bluetooth (`uart_A` DT overlay, `hci0`) |
+1. Download `nixos-phicomm-n1-usb.img.zst` from [Releases](https://github.com/27Aaron/nixos-phicomm-n1/releases) (or build with `nix build .#packages.aarch64-linux.usbImage`) and flash it to a USB drive.
+2. Boot from the USB port closest to HDMI (`root` / `phicomm-n1`) and run `n1-install-emmc`.
+3. Power off, unplug the USB drive, and boot directly from the internal 8 GB eMMC.
 
-## Usage
+<p align="center">
+  <img src="docs/images/installer.webp" width="680" alt="n1-install-emmc interactive TUI installer walkthrough" /><br />
+  <sub>Offline n1-install-emmc TUI: choose Btrfs or ext4, import SSH keys over HTTPS, step back with Esc, and track live progress</sub>
+</p>
 
-Scaffold a ready-to-edit downstream flake directly from the template:
+> See [INSTALL.md](INSTALL.md) for flashing commands and ADB multi-boot activation, or [docs/debug.md](docs/debug.md) for `>= V2.22` downgrade, UART serial debugging, and USB rescue.
+
+### 2. Deploy Remote Updates
+
+Always build on an `aarch64-linux` host (such as Apple Silicon macOS + OrbStack) and push over SSH rather than compiling on the 2 GB N1. Replace `.#emmc` with `.#emmc-ext4` if you installed with `ext4`:
+
+```bash
+nixos-rebuild switch --flake .#emmc --target-host root@<n1-ip>
+```
+
+## Customization
+
+### Scaffold from Template
+
+Initialize a standalone downstream flake pre-configured for both eMMC deploys and custom USB image builds:
 
 ```bash
 nix flake new -t github:27Aaron/nixos-phicomm-n1 my-phicomm-n1
 ```
 
-Or import `nixosModules.default` in your own `flake.nix`:
+### Import as a NixOS Module
 
 ```nix
 {
@@ -65,8 +88,10 @@ Or import `nixosModules.default` in your own `flake.nix`:
       modules = [
         nixos-phicomm-n1.nixosModules.default
         {
-          # Optional: set the Wi-Fi MAC printed on the bottom sticker
-          hardware.phicommN1.wifi.macAddress = "fc:7c:02:xx:xx:xx";
+          # Optional: override MAC addresses with the bottom sticker
+          # hardware.phicommN1.ethernet.macAddress = "fc:7c:02:xx:xx:xx";
+          # hardware.phicommN1.wifi.macAddress = "fc:7c:02:xx:xx:xx";
+          # hardware.phicommN1.headless.enable = true;
         }
       ];
     };
@@ -74,48 +99,52 @@ Or import `nixosModules.default` in your own `flake.nix`:
 }
 ```
 
-| Option | Default | Effect |
+### Module Options (`hardware.phicommN1.*`)
+
+| Option | Default | Description |
 |---|---|---|
-| `hardware.phicommN1.ethernet.macAddress` | `null` | Overrides `end0` MAC via `systemd.network.links`; when unset, replaces U-Boot's random MAC with a persistent per-device MAC derived from `/proc/device-tree/serial-number` (or `/etc/machine-id`) |
-| `hardware.phicommN1.wifi.enable` | `true` | Installs BCM43455 Wi-Fi firmware, disables Wi-Fi powersave, ignores unsupported `wifi-p2p` in NetworkManager, and derives a per-device `stable` MAC under NetworkManager when `wifi.macAddress` is unset |
-| `hardware.phicommN1.wifi.macAddress` | `null` | Overrides `macaddr=` in NVRAM (`brcmfmac43455-sdio.phicomm,n1.txt`) and sets NetworkManager to `permanent` |
-| `hardware.phicommN1.wifi.sdioIrq` | `false` | Opt-in: applies `cap-sdio-irq` DT overlay on `sd_emmc_a` to reduce idle MMC polling IRQs and boost Wi-Fi throughput |
-| `hardware.phicommN1.bluetooth.enable` | `false` | Opt-in: enables BlueZ, bundles `BCM4345C0.hcd`, applies `uart_A` overlay |
-| `hardware.phicommN1.led.trigger` | `null` | Optional trigger for front white LED (`"none"` to turn off, `"heartbeat"`, `"mmc1"`, etc.) |
-| `hardware.phicommN1.headless.enable` | `false` | Opt-in: blacklists HDMI/GPU/VDEC/audio/IR modules, drops `console=tty0`, and shrinks CMA to `16 MiB` |
-| `hardware.phicommN1.media.enable` | `false` | Opt-in: enables Mesa Lima Mali-450 GPU acceleration (`vddgpu` DT overlay) and S905D `meson/vdec/gxl_*.bin` decode firmware (mutually exclusive with `headless`) |
-| `hardware.phicommN1.usbOtg.enable` | `false` | Opt-in: switches `&usb` to `dr_mode = "peripheral"` for USB OTG gadget mode (disables host mode on the OTG port) |
-| `hardware.phicommN1.uboot.syncEmmc` | `true` | Atomically keeps `/boot/emmc_autoscript` and `/boot/u-boot.emmc` synchronized on FAT32 eMMC `/boot` (no-op when unchanged) |
-| `hardware.phicommN1.emmcOptimizations.enable` | `true` | `cma=64M`, `100%` zram (`swappiness=180`, `page-cluster=0`), `systemd-oomd` (`system` + `user` slices, `sshd` protected), `fstrim`, monthly Btrfs scrub, 32 MB persistent journald (`5m` sync), 64 MB coredump cap, `/tmp` clean on boot, Nix `min-free`/`max-free` & `nh`-compatible GC (`7d`), no docs/fontconfig/channels/bundled `nixpkgs` |
+| `ethernet.macAddress` | `null` | Pin `end0` MAC via `systemd.network.links`; unset derives a persistent MAC from the hardware serial (`/proc/device-tree/serial-number`) |
+| `wifi.enable` | `true` | Bundle BCM43455 firmware, disable powersave, ignore `wifi-p2p` in NetworkManager, and derive a per-device `stable` MAC when unset |
+| `wifi.macAddress` | `null` | Override `macaddr=` in NVRAM (`brcmfmac43455-sdio.phicomm,n1.txt`) and switch NetworkManager to `permanent` |
+| `wifi.sdioIrq` | `false` | Apply `cap-sdio-irq` DT overlay on `sd_emmc_a` to reduce idle SDIO polling IRQs and raise Wi-Fi throughput |
+| `bluetooth.enable` | `false` | Enable BlueZ, bundle `BCM4345C0.hcd`, and apply the `uart_A` Bluetooth DT overlay (`hci0`) |
+| `led.trigger` | `null` | Trigger for the front white LED (`"none"` to turn off, `"heartbeat"`, `"mmc1"`, etc.) |
+| `headless.enable` | `false` | Blacklist HDMI, GPU, VDEC, audio, and IR modules, drop `console=tty0`, and shrink CMA to `16 MiB` |
+| `media.enable` | `false` | Enable Mesa Lima (`vddgpu` DT overlay) and S905D `meson/vdec/gxl_*.bin` decode firmware (mutually exclusive with `headless`) |
+| `usbOtg.enable` | `false` | Switch `&usb` to `dr_mode = "peripheral"` for USB gadget mode (disables host mode on the OTG port) |
+| `uboot.syncEmmc` | `true` | Atomically keep `/boot/emmc_autoscript` and `/boot/u-boot.emmc` in sync on FAT32 eMMC `/boot` (no-op when unchanged) |
+| `emmcOptimizations.enable` | `true` | Apply 2 GB RAM and 8 GB eMMC memory, storage, logging, and closure defaults (details below) |
 
-## Installation
+<details>
+<summary>What <code>emmcOptimizations.enable</code> configures</summary>
 
-1. Flash `nixos-phicomm-n1-usb.img.zst` from [Releases](https://github.com/27Aaron/nixos-phicomm-n1/releases) (or `nix build .#packages.aarch64-linux.usbImage`) to a USB drive.
-2. Boot from USB (`root` / `phicomm-n1`) and run `n1-install-emmc` to install offline onto internal eMMC (Btrfs `compress=zstd` by default, or optional `ext4`) while preserving the onboard bootloader.
+- **Memory & stability:** `cma=64M` (16M when `headless`), `100%` zram `zstd` (`swappiness=180`, `page-cluster=0`, `zswap.enabled=0`), `systemd-oomd` on `system` + `user` slices with `sshd` protected.
+- **Storage & longevity:** Weekly `fstrim`, monthly zero-Python Btrfs scrub, `/tmp` clean on boot, persistent `journald` capped at `32M` (`5m` sync), `coredump` capped at `64M`.
+- **Closure & Nix GC:** Disables `documentation`, `fonts.fontconfig`, desktop XDG caches, `ModemManager`, on-device rebuild tools, channels, and bundled `nixpkgs`; sets `min-free` (`256M`) / `max-free` (`1G`) and weekly `nh`-compatible GC (`7d`).
 
-See [INSTALL.md](INSTALL.md) for full steps, [examples/](examples/) for a downstream flake template, and [docs/debug.md](docs/debug.md) for `>= V2.22` downgrade, UART serial debugging, and recovery.
+</details>
 
-<p align="center">
-  <img src="docs/images/installer.webp" width="680" alt="n1-install-emmc interactive TUI installer walkthrough" /><br />
-  <sub>n1-install-emmc interactive TUI · Btrfs / ext4 · HTTPS SSH keys · step-back navigation &amp; live progress</sub>
-</p>
+## Hardware Support
 
-Build updates on an `aarch64-linux` host (avoid building on the 2 GB N1) and push over SSH (use `.#emmc-ext4` if you installed with `ext4`):
+| Subsystem | Status & Notes |
+|---|---|
+| CPU / RAM / Watchdog | Amlogic S905D (`aarch64-linux`), 2 GB DDR3, `schedutil`, thermal sensor, `c8834000.rng`, 60s `meson_gxbb_wdt` |
+| eMMC (8 GB) | `/dev/mmcblk1`, 512 MiB FAT32 `/boot` + Btrfs `compress=zstd` (default) or `ext4`, `mmc_block` preloaded in `initrd` |
+| Gigabit Ethernet | RTL8211F (`end0`), IPv4 + IPv6, persistent per-device MAC or bottom-sticker override |
+| Wi-Fi / Bluetooth | BCM43455 2.4/5 GHz (up to 433 Mbps, `reset_gpio`/`pwm_meson` preloaded, `btsdio` blacklisted); opt-in UART Bluetooth (`hci0`) |
+| Display / Media / LED | HDMI `tty0` + audio + IR + CEC; opt-in `headless`, `media` (Lima + VDEC), and `n1:white:status` LED trigger |
+| USB 2.0 | USB boot, rootfs, HID peripherals; opt-in `usbOtg` peripheral gadget mode |
 
-```bash
-nixos-rebuild switch --flake .#emmc --target-host root@<n1-ip>
-```
-
-## Layout
+## Repository Layout
 
 | Path | Contents |
 |---|---|
 | [`modules/`](modules/) | Hardware (`nixosModules.default`) and USB image (`nixosModules.usb-image`) modules |
-| [`pkgs/`](pkgs/) | `firmware` (BCM43455), `uboot` (`u-boot-n1.bin` + autoscripts), `install-emmc` TUI |
+| [`pkgs/`](pkgs/) | `firmware` (BCM43455), `uboot` (`u-boot-n1.bin` + autoscripts), `install-emmc` Go TUI |
 | [`hosts/`](hosts/) | Reference hosts (`usb-image`, `emmc`, `emmc-ext4`, `common`) |
-| [`examples/`](examples/) | Standalone downstream flake template |
-| [`docs/`](docs/) | Troubleshooting, firmware downgrade, UART console, and screenshots |
+| [`examples/`](examples/) | Downstream flake template exported as `templates.default` |
+| [`docs/`](docs/) | Troubleshooting, `>= V2.22` downgrade, UART console, and media assets |
 
 ## References
 
-- [ophub/amlogic-s9xxx-armbian](https://github.com/ophub/amlogic-s9xxx-armbian) & [ophub/u-boot](https://github.com/ophub/u-boot) (`u-boot-n1.bin` and Amlogic autoscripts)
+- [ophub/amlogic-s9xxx-armbian](https://github.com/ophub/amlogic-s9xxx-armbian) & [ophub/u-boot](https://github.com/ophub/u-boot) (`u-boot-n1.bin` and Amlogic multi-boot autoscripts)
