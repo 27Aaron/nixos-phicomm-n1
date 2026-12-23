@@ -10,11 +10,17 @@
   # Optional: override the default Wi-Fi MAC with the sticker on the bottom of your N1
   # hardware.phicommN1.wifi.macAddress = "fc:7c:02:xx:xx:xx";
 
+  # Optional: enable hardware SDIO interrupts (cap-sdio-irq) for higher Wi-Fi throughput & lower idle IRQs
+  # hardware.phicommN1.wifi.sdioIrq = true;
+
   # Optional: enable onboard BCM43455 Bluetooth (BlueZ + uart_A DT overlay)
   # hardware.phicommN1.bluetooth.enable = true;
 
   # Optional: control the front white status LED ("none" to turn off, "heartbeat", "mmc1", ...)
   # hardware.phicommN1.led.trigger = "none";
+
+  # Optional: disable HDMI/GPU/VDEC/audio/IR modules and shrink CMA to 16 MiB for pure headless servers
+  # hardware.phicommN1.headless.enable = true;
 
   services.openssh = {
     enable = true;

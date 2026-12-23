@@ -1,4 +1,4 @@
-{ lib, pkgs, ... }:
+{ pkgs, ... }:
 {
   imports = [
     ../modules/phicomm-n1.nix
@@ -28,10 +28,5 @@
       "dmask=0022"
       "noatime"
     ];
-  };
-
-  services.btrfs.autoScrub = {
-    enable = lib.mkDefault true;
-    interval = lib.mkDefault "monthly";
   };
 }

@@ -68,7 +68,7 @@ systemctl status bluetooth --no-pager
 bluetoothctl show
 ```
 
-- **Duplicate Wi-Fi MAC**: The default NVRAM template uses a generic Raspberry Pi MAC (`b8:27:eb:...`). Set `hardware.phicommN1.wifi.macAddress` to the MAC address printed on the bottom sticker of your N1.
+- **Duplicate Wi-Fi MAC**: The default NVRAM template contains a generic Raspberry Pi MAC (`b8:27:eb:...`). NetworkManager automatically overrides it with a per-device `stable` MAC derived from `/etc/machine-id` when `hardware.phicommN1.wifi.macAddress` is unset; set `hardware.phicommN1.wifi.macAddress` to the MAC address printed on the bottom sticker if you prefer the exact factory MAC (or do not use NetworkManager).
 - **No `hci0` Bluetooth controller**: Verify that `/proc/device-tree/soc/bus@c1100000/serial@84c0/status` reads `okay` (applied by `phicomm-n1-bluetooth` DT overlay when `hardware.phicommN1.bluetooth.enable = true`).
 
 ## 5. 8GB eMMC Space & Rescue Recovery
@@ -88,7 +88,7 @@ Keep `boot.loader.generic-extlinux-compatible.configurationLimit` at `2` or `3` 
 Because the N1 bootloader prioritizes USB (`u-boot.ext`) over eMMC (`u-boot.emmc`):
 
 1. Plug a working NixOS USB drive into the N1 and power on.
-2. Mount the internal eMMC (`mmcblk1` on mainline 6.18):
+2. Mount the internal eMMC (`mmcblk1` on mainline 6.18 / 7.3):
    ```bash
    mkdir -p /mnt
    mount -t btrfs -o compress=zstd /dev/mmcblk1p2 /mnt

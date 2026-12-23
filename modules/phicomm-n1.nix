@@ -26,7 +26,16 @@ in
         type = lib.types.nullOr (lib.types.strMatching "^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$");
         default = null;
         example = "fc:7c:02:xx:xx:xx";
-        description = "Optional hardware Wi-Fi MAC address written into brcmfmac43455-sdio.phicomm,n1.txt to avoid duplicate default MACs.";
+        description = ''
+          Optional hardware Wi-Fi MAC address written into brcmfmac43455-sdio.phicomm,n1.txt.
+          When unset, NetworkManager derives a unique per-device stable MAC from /etc/machine-id to avoid default NVRAM MAC collisions.
+        '';
+      };
+
+      sdioIrq = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = "Enable hardware SDIO interrupts (cap-sdio-irq DT overlay on sd_emmc_a) to reduce idle MMC polling interrupts and improve BCM43455 Wi-Fi throughput.";
       };
     };
 
@@ -47,6 +56,14 @@ in
           Optional LED trigger for the front white status LED (n1:white:status).
           Set to "none" to turn it off, or e.g. "heartbeat", "default-on", "mmc1".
         '';
+      };
+    };
+
+    headless = {
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = "Disable HDMI/GPU/VDEC/audio/IR kernel modules and shrink CMA to 16 MiB for headless server deployments.";
       };
     };
 
@@ -78,21 +95,33 @@ in
 
         kernelParams = [
           "console=ttyAML0,115200n8"
-          "console=tty0"
           "no_console_suspend"
-        ];
+        ]
+        ++ lib.optional (!cfg.headless.enable) "console=tty0";
 
-        initrd.availableKernelModules = [
-          "meson_gx_mmc"
-          "usb_storage"
-          "uas"
-          "btrfs"
-          "ext4"
-        ];
+        initrd = {
+          availableKernelModules = [
+            "meson_gx_mmc"
+            "mmc_block"
+            "usb_storage"
+            "uas"
+            "btrfs"
+            "ext4"
+          ];
+          # Load SoC watchdog before stage-2 PID 1 starts (so /dev/watchdog0 exists immediately)
+          # and pwm_meson early so wifi32k/sdio-pwrseq don't stall in 10s deferred-probe timeout
+          kernelModules = [
+            "meson_gxbb_wdt"
+            "pwm_meson"
+          ];
+        };
       };
 
-      # Enable SoC hardware watchdog (meson_gxbb_wdt -> /dev/watchdog0) to auto-recover from hangs
-      systemd.settings.Manager.RuntimeWatchdogSec = lib.mkDefault "60s";
+      # Enable SoC hardware watchdog (meson_gxbb_wdt -> /dev/watchdog0, 16-bit max_timeout=65s) to auto-recover from hangs
+      systemd.settings.Manager = {
+        RuntimeWatchdogSec = lib.mkDefault "60s";
+        RebootWatchdogSec = lib.mkDefault "60s";
+      };
 
       hardware.deviceTree = {
         enable = true;
@@ -102,8 +131,35 @@ in
     }
 
     (lib.mkIf cfg.wifi.enable {
-      # Prevent BCM43455 Wi-Fi power-save latency spikes and SSH drops under NetworkManager
-      networking.networkmanager.wifi.powersave = lib.mkDefault false;
+      # Prevent BCM43455 Wi-Fi power-save latency spikes/SSH drops and avoid duplicate RPi NVRAM MACs across multiple N1s
+      networking.networkmanager.wifi = {
+        powersave = lib.mkDefault false;
+        macAddress = lib.mkDefault (if cfg.wifi.macAddress != null then "permanent" else "stable");
+      };
+    })
+
+    (lib.mkIf (cfg.wifi.enable && cfg.wifi.sdioIrq) {
+      hardware.deviceTree.overlays = [
+        {
+          name = "phicomm-n1-wifi-sdio-irq";
+          dtsText = ''
+            /dts-v1/;
+            /plugin/;
+
+            / {
+              compatible = "phicomm,n1";
+            };
+
+            &sd_emmc_a {
+              cap-sdio-irq;
+
+              wifi@1 {
+                compatible = "brcm,bcm4329-fmac";
+              };
+            };
+          '';
+        }
+      ];
     })
 
     (lib.mkIf (cfg.wifi.enable || cfg.bluetooth.enable) {
@@ -161,12 +217,35 @@ in
       ) "w /sys/class/leds/n1:white:status/brightness - - - - 0";
     })
 
+    (lib.mkIf cfg.headless.enable {
+      boot = {
+        kernelParams = [ "cma=16M" ];
+        blacklistedKernelModules = [
+          "ao_cec"
+          "dw_hdmi_i2s_audio"
+          "lima"
+          "meson_drm"
+          "meson_dw_hdmi"
+          "meson_ir"
+          "meson_vdec"
+          "snd_soc_meson_gx_sound_card"
+        ];
+      };
+    })
+
     (lib.mkIf cfg.emmcOptimizations.enable {
-      zramSwap.enable = lib.mkDefault true;
+      zramSwap = {
+        enable = lib.mkDefault true;
+        memoryPercent = lib.mkDefault 100;
+      };
 
       # Tune VM parameters for zram-only swap on 2GB RAM (disable HDD-style swap readahead & double compression)
+      # and shrink the DTB's 256 MiB CMA reservation to 64 MiB (ample for 1080p HDMI console) so zram/slab can use the freed 192 MiB
       boot = {
-        kernelParams = [ "zswap.enabled=0" ];
+        kernelParams = [
+          "zswap.enabled=0"
+        ]
+        ++ lib.optional (!cfg.headless.enable) "cma=64M";
         kernel.sysctl = {
           "vm.page-cluster" = lib.mkDefault 0;
           "vm.swappiness" = lib.mkDefault 180;
@@ -177,7 +256,18 @@ in
       # Protect SSH responsiveness via PSI pressure on 2GB RAM (avoid root.slice swap-kill with zram swappiness=180)
       # and cap crash dumps on 8GB eMMC
       systemd = {
-        oomd.enableSystemSlice = lib.mkDefault true;
+        oomd = {
+          enableSystemSlice = lib.mkDefault true;
+          enableUserSlices = lib.mkDefault true;
+        };
+        services.sshd =
+          lib.mkIf (config.services.openssh.enable && !config.services.openssh.startWhenNeeded)
+            {
+              serviceConfig = {
+                ManagedOOMPreference = lib.mkDefault "avoid";
+                OOMScoreAdjust = lib.mkDefault (-500);
+              };
+            };
         coredump.settings.Coredump.MaxUse = lib.mkDefault "64M";
       };
 
@@ -194,27 +284,40 @@ in
 
       nix = {
         channel.enable = lib.mkDefault false;
+        # Deduplicate store paths weekly off-peak instead of synchronous hardlinking during every deploy/install
+        optimise = {
+          automatic = lib.mkDefault true;
+          dates = lib.mkDefault [ "weekly" ];
+        };
         settings = {
-          auto-optimise-store = lib.mkDefault true;
           # Auto-GC during remote deployments if free space drops below 256 MiB
           min-free = lib.mkDefault (256 * 1024 * 1024);
           max-free = lib.mkDefault (1024 * 1024 * 1024);
         };
         gc = {
-          automatic = lib.mkDefault true;
+          automatic = lib.mkDefault (!config.programs.nh.clean.enable);
           dates = lib.mkDefault "weekly";
           options = lib.mkDefault "--delete-older-than 7d";
         };
       };
 
-      services.fstrim.enable = lib.mkDefault true;
+      services = {
+        fstrim.enable = lib.mkDefault true;
 
-      # Persist bounded journald logs (for post-reboot/watchdog diagnostics) with relaxed sync interval for eMMC longevity
-      services.journald.settings.Journal = {
-        Storage = lib.mkDefault "persistent";
-        SystemMaxUse = lib.mkDefault "32M";
-        RuntimeMaxUse = lib.mkDefault "32M";
-        SyncIntervalSec = lib.mkDefault "5m";
+        btrfs.autoScrub =
+          lib.mkIf (lib.any (fs: fs.fsType == "btrfs") (lib.attrValues config.fileSystems))
+            {
+              enable = lib.mkDefault true;
+              interval = lib.mkDefault "monthly";
+            };
+
+        # Persist bounded journald logs (for post-reboot/watchdog diagnostics) with relaxed sync interval for eMMC longevity
+        journald.settings.Journal = {
+          Storage = lib.mkDefault "persistent";
+          SystemMaxUse = lib.mkDefault "32M";
+          RuntimeMaxUse = lib.mkDefault "32M";
+          SyncIntervalSec = lib.mkDefault "5m";
+        };
       };
     })
   ];

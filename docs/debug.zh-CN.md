@@ -68,7 +68,7 @@ systemctl status bluetooth --no-pager
 bluetoothctl show
 ```
 
-- **Wi-Fi MAC 冲突**：NVRAM 模板默认使用通用树莓派 MAC（`b8:27:eb:...`）。如果局域网内有树莓派或多台 N1，请在配置中设置 `hardware.phicommN1.wifi.macAddress` 为机身底部贴纸的真实 MAC。
+- **Wi-Fi MAC 冲突**：NVRAM 模板默认包含通用树莓派 MAC（`b8:27:eb:...`）。未设置 `hardware.phicommN1.wifi.macAddress` 时，NetworkManager 会基于 `/etc/machine-id` 自动派生单机唯一的 `stable` MAC 避免冲突；如需固定使用出厂硬件 MAC（或未使用 NetworkManager），可将 `hardware.phicommN1.wifi.macAddress` 设为机身底部贴纸的真实 MAC。
 - **看不到 `hci0` 蓝牙设备**：检查 `/proc/device-tree/soc/bus@c1100000/serial@84c0/status` 是否为 `okay`（启用 `hardware.phicommN1.bluetooth.enable = true` 时由 `phicomm-n1-bluetooth` Overlay 自动注入）。
 
 ## 5. 8GB eMMC 空间维护与救援
@@ -88,7 +88,7 @@ nix-collect-garbage -d
 由于 N1 引导顺序优先检查 U 盘（`u-boot.ext`）再走内置 eMMC（`u-boot.emmc`）：
 
 1. 插上可启动的 NixOS U 盘通电开机。
-2. 挂载内置 eMMC（主线 6.18 下为 `mmcblk1`）：
+2. 挂载内置 eMMC（主线 6.18 / 7.3 下为 `mmcblk1`）：
    ```bash
    mkdir -p /mnt
    mount -t btrfs -o compress=zstd /dev/mmcblk1p2 /mnt
