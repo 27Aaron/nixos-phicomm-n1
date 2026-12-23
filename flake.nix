@@ -35,7 +35,10 @@
           modules = [
             ./hosts/usb-image.nix
             {
-              hardware.phicommN1.usbImage.emmcSystem = self.nixosConfigurations.emmc.config.system.build.toplevel;
+              hardware.phicommN1.usbImage = {
+                emmcSystem = self.nixosConfigurations.emmc.config.system.build.toplevel;
+                emmcExt4System = self.nixosConfigurations.emmc-ext4.config.system.build.toplevel;
+              };
             }
           ];
         };
@@ -44,6 +47,11 @@
           system = "aarch64-linux";
           modules = [ ./hosts/emmc.nix ];
         };
+
+        emmc-ext4 = lib.nixosSystem {
+          system = "aarch64-linux";
+          modules = [ ./hosts/emmc-ext4.nix ];
+        };
       };
 
       checks.aarch64-linux = {
@@ -51,6 +59,7 @@
         uboot = self.packages.aarch64-linux.uboot;
         usb-image-toplevel = self.nixosConfigurations.usb-image.config.system.build.toplevel;
         emmc-toplevel = self.nixosConfigurations.emmc.config.system.build.toplevel;
+        emmc-ext4-toplevel = self.nixosConfigurations.emmc-ext4.config.system.build.toplevel;
       };
 
       formatter = forAllSystems (system: nixpkgs.legacyPackages.${system}.nixfmt);

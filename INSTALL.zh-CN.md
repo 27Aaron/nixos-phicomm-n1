@@ -2,7 +2,7 @@
 
 [English](INSTALL.md) · 简体中文 · [返回 README](README.zh-CN.md)
 
-本指南将 NixOS（Btrfs `compress=zstd`）写入斐讯 N1 内置 8 GB eMMC。启动 U 盘镜像已预置离线 `emmc` 系统闭包与一键安装工具 `n1-install-emmc`——**无需额外下载 Armbian，也无需在 N1 本机编译**。
+本指南将 NixOS（默认 Btrfs `compress=zstd`，可选 `ext4`）写入斐讯 N1 内置 8 GB eMMC。启动 U 盘镜像已预置离线 `emmc` / `emmc-ext4` 系统闭包与一键安装工具 `n1-install-emmc`——**无需额外下载 Armbian，也无需在 N1 本机编译**。
 
 ## 引导链原理
 
@@ -73,19 +73,19 @@ rm -f /tmp/nixos-phicomm-n1-usb.img
 直接在 N1 上运行内置的全屏 TUI 安装向导，可交互选择跳过或从 HTTPS 链接拉取 SSH 公钥，并设置本地 root 密码：
 
 ```bash
-# 启动全屏 TUI 向导
+# 启动全屏 TUI 向导（在步骤 1 中可选 Btrfs 或 ext4）
 n1-install-emmc
 
-# 或直接传入 HTTPS 公钥链接
-n1-install-emmc --ssh-key-url https://github.com/<你的GitHub用户名>.keys
+# 或直接传入参数（例如 ext4 根分区 + HTTPS 公钥链接）
+n1-install-emmc --fs ext4 --ssh-key-url https://github.com/<你的GitHub用户名>.keys
 ```
 
 `n1-install-emmc` 会自动完成全部安全步骤：
 1. 自动识别内置 eMMC（`sysfs` 类型为 `MMC` 的 `mmcblk*`），并检查防呆（若当前已从 eMMC 启动会直接拒绝执行）。
-2. 引导选择分区策略、可选从 HTTPS 链接拉取并校验 SSH 公钥、以及设置本地 root 密码。
-3. 备份 eMMC 开头 4 MiB 原厂 bootloader，写入斐讯 N1 安全偏移 MBR 分区表（`68..580 MiB` FAT32 `BOOT_EMMC`，`800 MiB..100%` Btrfs `NIXOS_ROOT`），再将原厂 bootloader 精确还原回字节 `0..444` 与扇区 `1..8191`（不破坏新 MBR 分区表）。*（若 eMMC 已用 `armbian-install` 分过区，可加 `--keep-partitions` 保留现有分区表。）*
+2. 引导选择分区策略与根文件系统（默认 Btrfs `compress=zstd`，可选 `ext4`）、可选从 HTTPS 链接拉取并校验 SSH 公钥、以及设置本地 root 密码。
+3. 备份 eMMC 开头 4 MiB 原厂 bootloader，写入斐讯 N1 安全偏移 MBR 分区表（`68..580 MiB` FAT32 `BOOT_EMMC`，`800 MiB..100%` Btrfs/ext4 `NIXOS_ROOT`），再将原厂 bootloader 精确还原回字节 `0..444` 与扇区 `1..8191`（不破坏新 MBR 分区表）。*（若 eMMC 已用 `armbian-install` 分过区，可加 `--keep-partitions` 保留现有分区表。）*
 4. 将 `emmc_autoscript`、`u-boot-n1.bin` 和 `u-boot.emmc` 写入 `BOOT_EMMC`。
-5. 离线安装预置的 `emmc` NixOS 闭包至 Btrfs `compress=zstd` 分区（6.5 GB 仅占约 730 MB）。
+5. 离线安装对应的预置 NixOS 闭包（Btrfs `compress=zstd` 在 6.5 GB 根分区仅占约 730 MB；`ext4` 约占 1.1–1.3 GB）。
 6. 写入 `/root/.ssh/authorized_keys`、迁移已保存的 `nmtui` Wi-Fi 配置，并应用设置的本地 root 密码。
 
 <table>
@@ -142,7 +142,7 @@ ip -br a
 bluetoothctl show
 ```
 
-后续日常更新请始终在 `aarch64-linux` 构建机上构建并经 SSH 推送（勿在 2 GB 内存的 N1 本机编译）：
+后续日常更新请始终在 `aarch64-linux` 构建机上构建并经 SSH 推送（勿在 2 GB 内存的 N1 本机编译；若安装时选择了 `ext4`，请将 `.#emmc` 替换为 `.#emmc-ext4`）：
 
 ```bash
 nixos-rebuild switch \

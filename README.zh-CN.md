@@ -35,7 +35,7 @@
 |---|---|
 | CPU / 内存 | Amlogic S905D（`aarch64-linux`），2 GB DDR3 + zram |
 | 有线网卡 | `amlogic/meson-gxl-s905d-phicomm-n1.dtb`（`end0`，IPv4 + IPv6） |
-| eMMC（8 GB） | `/dev/mmcblk1`，512 MiB FAT32 `/boot` + Btrfs `compress=zstd` |
+| eMMC（8 GB） | `/dev/mmcblk1`，512 MiB FAT32 `/boot` + Btrfs `compress=zstd`（默认）或 `ext4` |
 | USB 2.0 / HDMI | U 盘引导、根分区、HID 外设、原生 `tty0` 控制台 |
 | Wi-Fi / 蓝牙 | BCM43455（2.4/5 GHz，支持覆写 MAC）、`uart_A` 设备树 Overlay（`hci0`） |
 
@@ -76,7 +76,7 @@
 ## 安装与更新
 
 1. 从 [Releases](https://github.com/27Aaron/nixos-phicomm-n1/releases) 下载 `nixos-phicomm-n1-usb.img.zst`（或 `nix build .#packages.aarch64-linux.usbImage`）写入 U 盘。
-2. 从 U 盘启动（`root` / `phicomm-n1`），运行 `n1-install-emmc` 离线写入内置 eMMC 并保留原厂 bootloader。
+2. 从 U 盘启动（`root` / `phicomm-n1`），运行 `n1-install-emmc` 离线写入内置 eMMC（默认 Btrfs `compress=zstd`，可选 `ext4`）并保留原厂 bootloader。
 
 完整步骤见 [INSTALL.zh-CN.md](INSTALL.zh-CN.md)，下游模板见 [examples/](examples/)，`>= V2.22` 降级、UART 串口与救援见 [docs/debug.zh-CN.md](docs/debug.zh-CN.md)。
 
@@ -99,7 +99,7 @@
   </tr>
 </table>
 
-在 `aarch64-linux` 构建机上构建更新（避免在 2 GB 内存的 N1 本机编译），经 SSH 推送：
+在 `aarch64-linux` 构建机上构建更新（避免在 2 GB 内存的 N1 本机编译），经 SSH 推送（如安装时选了 `ext4`，请改为 `.#emmc-ext4`）：
 
 ```bash
 nixos-rebuild switch --flake .#emmc --target-host root@<n1-ip> --build-host localhost
@@ -111,7 +111,7 @@ nixos-rebuild switch --flake .#emmc --target-host root@<n1-ip> --build-host loca
 |---|---|
 | [`modules/`](modules/) | 硬件模块（`nixosModules.default`）与 USB 镜像模块（`nixosModules.usb-image`） |
 | [`pkgs/`](pkgs/) | `firmware`（BCM43455）、`uboot`（`u-boot-n1.bin` + 引导脚本）、`install-emmc` TUI |
-| [`hosts/`](hosts/) | 参考主机配置（`usb-image`、`emmc`、`common`） |
+| [`hosts/`](hosts/) | 参考主机配置（`usb-image`、`emmc`、`emmc-ext4`、`common`） |
 | [`examples/`](examples/) | 独立下游 Flake 模板 |
 | [`docs/`](docs/) | 排障、固件降级、UART 串口与截图资源 |
 

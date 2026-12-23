@@ -35,7 +35,7 @@ NixOS flake for the **Phicomm N1 (Amlogic S905D)** with mainline kernel support,
 |---|---|
 | CPU / RAM | Amlogic S905D (`aarch64-linux`), 2 GB DDR3 + zram |
 | Ethernet | `amlogic/meson-gxl-s905d-phicomm-n1.dtb` (`end0`, IPv4 + IPv6) |
-| eMMC (8 GB) | `/dev/mmcblk1`, 512 MiB FAT32 `/boot` + Btrfs `compress=zstd` |
+| eMMC (8 GB) | `/dev/mmcblk1`, 512 MiB FAT32 `/boot` + Btrfs `compress=zstd` (default) or `ext4` |
 | USB 2.0 / HDMI | USB boot, rootfs, HID peripherals, native `tty0` console |
 | Wi-Fi / Bluetooth | BCM43455 (2.4/5 GHz, optional MAC override), `uart_A` DT overlay (`hci0`) |
 
@@ -76,7 +76,7 @@ NixOS flake for the **Phicomm N1 (Amlogic S905D)** with mainline kernel support,
 ## Installation
 
 1. Flash `nixos-phicomm-n1-usb.img.zst` from [Releases](https://github.com/27Aaron/nixos-phicomm-n1/releases) (or `nix build .#packages.aarch64-linux.usbImage`) to a USB drive.
-2. Boot from USB (`root` / `phicomm-n1`) and run `n1-install-emmc` to install offline onto internal eMMC while preserving the onboard bootloader.
+2. Boot from USB (`root` / `phicomm-n1`) and run `n1-install-emmc` to install offline onto internal eMMC (Btrfs `compress=zstd` by default, or optional `ext4`) while preserving the onboard bootloader.
 
 See [INSTALL.md](INSTALL.md) for full steps, [examples/](examples/) for a downstream flake template, and [docs/debug.md](docs/debug.md) for `>= V2.22` downgrade, UART serial debugging, and recovery.
 
@@ -99,7 +99,7 @@ See [INSTALL.md](INSTALL.md) for full steps, [examples/](examples/) for a downst
   </tr>
 </table>
 
-Build updates on an `aarch64-linux` host (avoid building on the 2 GB N1) and push over SSH:
+Build updates on an `aarch64-linux` host (avoid building on the 2 GB N1) and push over SSH (use `.#emmc-ext4` if you installed with `ext4`):
 
 ```bash
 nixos-rebuild switch --flake .#emmc --target-host root@<n1-ip> --build-host localhost
@@ -111,7 +111,7 @@ nixos-rebuild switch --flake .#emmc --target-host root@<n1-ip> --build-host loca
 |---|---|
 | [`modules/`](modules/) | Hardware (`nixosModules.default`) and USB image (`nixosModules.usb-image`) modules |
 | [`pkgs/`](pkgs/) | `firmware` (BCM43455), `uboot` (`u-boot-n1.bin` + autoscripts), `install-emmc` TUI |
-| [`hosts/`](hosts/) | Reference hosts (`usb-image`, `emmc`, `common`) |
+| [`hosts/`](hosts/) | Reference hosts (`usb-image`, `emmc`, `emmc-ext4`, `common`) |
 | [`examples/`](examples/) | Standalone downstream flake template |
 | [`docs/`](docs/) | Troubleshooting, firmware downgrade, UART console, and screenshots |
 

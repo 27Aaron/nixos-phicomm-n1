@@ -17,6 +17,7 @@
   environment.systemPackages = with pkgs; [
     btrfs-progs
     dosfstools
+    e2fsprogs
     iw
     parted
   ];

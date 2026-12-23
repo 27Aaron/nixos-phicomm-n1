@@ -11,7 +11,7 @@ let
   n1Uboot = pkgs.callPackage ../pkgs/uboot.nix { };
   installEmmcPkg = pkgs.callPackage ../pkgs/install-emmc.nix {
     inherit n1Uboot;
-    inherit (cfg) emmcSystem;
+    inherit (cfg) emmcSystem emmcExt4System;
   };
 in
 {
@@ -23,7 +23,13 @@ in
     emmcSystem = lib.mkOption {
       type = lib.types.nullOr lib.types.package;
       default = null;
-      description = "Optional NixOS eMMC system toplevel pre-bundled into the USB image for offline n1-install-emmc installation.";
+      description = "Optional NixOS Btrfs eMMC system toplevel pre-bundled into the USB image for offline n1-install-emmc installation.";
+    };
+
+    emmcExt4System = lib.mkOption {
+      type = lib.types.nullOr lib.types.package;
+      default = null;
+      description = "Optional NixOS ext4 eMMC system toplevel pre-bundled into the USB image for offline n1-install-emmc installation.";
     };
   };
 
@@ -39,8 +45,10 @@ in
     sdImage = {
       compressImage = lib.mkDefault true;
 
-      # Pre-bundle the eMMC system closure when configured (~26 MB delta on top of USB closure)
-      storePaths = lib.mkIf (cfg.emmcSystem != null) [ cfg.emmcSystem ];
+      # Pre-bundle the eMMC system closure(s) when configured (shared store paths deduplicate automatically)
+      storePaths =
+        lib.optional (cfg.emmcSystem != null) cfg.emmcSystem
+        ++ lib.optional (cfg.emmcExt4System != null) cfg.emmcExt4System;
 
       # 4 MiB gap + 32 MiB FAT32 partition for Amlogic autoscripts and u-boot.ext (~1.4 MB)
       firmwarePartitionOffset = lib.mkDefault 4;

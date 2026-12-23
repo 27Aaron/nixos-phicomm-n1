@@ -5,6 +5,7 @@
   coreutils,
   curl,
   dosfstools,
+  e2fsprogs,
   gnugrep,
   gum,
   iproute2,
@@ -14,6 +15,7 @@
   util-linux,
   n1Uboot,
   emmcSystem ? null,
+  emmcExt4System ? null,
 }:
 
 writeShellApplication {
@@ -24,6 +26,7 @@ writeShellApplication {
     coreutils
     curl
     dosfstools
+    e2fsprogs
     gnugrep
     gum
     iproute2
@@ -34,7 +37,7 @@ writeShellApplication {
   ];
 
   meta = {
-    description = "Full-screen TUI installer for NixOS (Btrfs compress=zstd) onto the internal 8GB eMMC of Phicomm N1";
+    description = "Full-screen TUI installer for NixOS (Btrfs or ext4) onto the internal 8GB eMMC of Phicomm N1";
     platforms = lib.platforms.linux;
   };
 
@@ -51,9 +54,13 @@ writeShellApplication {
     C_SUCCESS="''${N1_THEME_SUCCESS:-#8BC799}"
     C_WARN="''${N1_THEME_WARN:-#F2C478}"
 
-    DEFAULT_SYSTEM="${if emmcSystem != null then toString emmcSystem else ""}"
+    DEFAULT_SYSTEM_BTRFS="${if emmcSystem != null then toString emmcSystem else ""}"
+    DEFAULT_SYSTEM_EXT4="${if emmcExt4System != null then toString emmcExt4System else ""}"
     EMMC_DEV=""
-    TARGET_SYSTEM="$DEFAULT_SYSTEM"
+    CUSTOM_SYSTEM=""
+    TARGET_SYSTEM=""
+    ROOT_FS="btrfs"
+    ROOT_FS_SET=0
     SSH_KEY_URL=""
     ROOT_PASSWORD=""
     ASSUME_YES=0
@@ -75,11 +82,12 @@ writeShellApplication {
     Usage:
       n1-install-emmc [options]
 
-    Full-screen TUI installer for NixOS (Btrfs compress=zstd) onto the internal
+    Full-screen TUI installer for NixOS (Btrfs or ext4) onto the internal
     8GB eMMC of Phicomm N1, preserving the onboard Amlogic bootloader.
 
     Options:
       --device DEV         Target eMMC block device (default: auto-detect MMC device)
+      --fs TYPE            Root filesystem: btrfs (default, compress=zstd) or ext4
       --system STORE_PATH  NixOS toplevel store path to install (default: bundled emmc closure)
       --ssh-key-url URL    Fetch SSH authorized keys from an HTTPS URL
       --keep-partitions    Keep existing MBR partition table (only reformat p1/p2)
@@ -99,7 +107,14 @@ writeShellApplication {
     while [[ $# -gt 0 ]]; do
       case "$1" in
         --device) EMMC_DEV="$2"; shift 2 ;;
-        --system) TARGET_SYSTEM="$2"; shift 2 ;;
+        --fs)
+          case "$2" in
+            btrfs|ext4) ROOT_FS="$2"; ROOT_FS_SET=1 ;;
+            *) echo "Error: --fs must be 'btrfs' or 'ext4' (got: $2)" >&2; usage; exit 1 ;;
+          esac
+          shift 2
+          ;;
+        --system) CUSTOM_SYSTEM="$2"; shift 2 ;;
         --ssh-key-url) SSH_KEY_URL="$2"; shift 2 ;;
         --keep-partitions) KEEP_PARTITIONS=1; KEEP_PARTITIONS_SET=1; shift ;;
         --plain) PLAIN_MODE=1; shift ;;
@@ -335,15 +350,26 @@ writeShellApplication {
         fi
       done
 
+      local fs_subtitle fs_label fs_opt
+      if [[ "$ROOT_FS" == "ext4" ]]; then
+        fs_subtitle="ext4 (noatime)"
+        fs_label="Root (ext4)"
+        fs_opt="noatime"
+      else
+        fs_subtitle="Btrfs (zstd)"
+        fs_label="Root (Btrfs)"
+        fs_opt="zstd   "
+      fi
+
       local r_dev r_boot r_root r_net
       printf -v r_dev '%s%-14s%s  %s%s%s%s' "$A_INFO" "Target eMMC" "$A_RST" "$A_TEXT" "$A_BOLD" "$EMMC_DEV ($EMMC_SIZE)" "$A_RST"
       printf -v r_boot '%s%-14s%s  %s%s  ·  512 MiB  ·  BOOT_EMMC%s' "$A_INFO" "Boot (FAT32)" "$A_RST" "$A_TEXT" "$PART_BOOT" "$A_RST"
-      printf -v r_root '%s%-14s%s  %s%s  ·  zstd     ·  NIXOS_ROOT%s' "$A_INFO" "Root (Btrfs)" "$A_RST" "$A_TEXT" "$PART_ROOT" "$A_RST"
+      printf -v r_root '%s%-14s%s  %s%s  ·  %s  ·  NIXOS_ROOT%s' "$A_INFO" "$fs_label" "$A_RST" "$A_TEXT" "$PART_ROOT" "$fs_opt" "$A_RST"
       printf -v r_net '%s%-14s%s  %s%s%s%s' "$A_INFO" "Network" "$A_RST" "$net_ansi" "$A_BOLD" "$NET_STATUS" "$A_RST"
 
       build_box "$A_ACCENT" 1 \
         "''${A_ACCENT}''${A_BOLD}NixOS · Phicomm N1 eMMC Installer''${A_RST}" \
-        "''${A_MUTED}Amlogic S905D · Btrfs (zstd) · Offline Closure''${A_RST}" \
+        "''${A_MUTED}Amlogic S905D · ''${fs_subtitle} · Offline Closure''${A_RST}" \
         "" \
         "$r_dev" \
         "$r_boot" \
@@ -360,13 +386,59 @@ writeShellApplication {
       SCREEN_DRAWN=1
     }
 
+    detect_closure_fs() {
+      local sys_path="$1"
+      local fstab="$sys_path/etc/fstab"
+      [[ -r "$fstab" ]] || return 1
+      local dev mp fstype _rest
+      while read -r dev mp fstype _rest; do
+        [[ -z "$dev" || "$dev" == \#* ]] && continue
+        if [[ "$mp" == "/" ]]; then
+          case "$fstype" in
+            btrfs|ext4)
+              echo "$fstype"
+              return 0
+              ;;
+          esac
+          return 1
+        fi
+      done < "$fstab"
+      return 1
+    }
+
+    resolve_target_system() {
+      if [[ -n "$CUSTOM_SYSTEM" ]]; then
+        TARGET_SYSTEM="$CUSTOM_SYSTEM"
+      elif [[ "$ROOT_FS" == "ext4" ]]; then
+        TARGET_SYSTEM="$DEFAULT_SYSTEM_EXT4"
+      else
+        TARGET_SYSTEM="$DEFAULT_SYSTEM_BTRFS"
+      fi
+    }
+
     if [[ $EUID -ne 0 ]]; then
       ui_err "n1-install-emmc must be run as root."
       exit 1
     fi
 
+    if [[ -n "$CUSTOM_SYSTEM" && $ROOT_FS_SET -eq 0 ]]; then
+      DETECTED_FS=$(detect_closure_fs "$CUSTOM_SYSTEM" || true)
+      if [[ -n "$DETECTED_FS" ]]; then
+        ROOT_FS="$DETECTED_FS"
+      fi
+    elif [[ -z "$CUSTOM_SYSTEM" && $ROOT_FS_SET -eq 0 && -z "$DEFAULT_SYSTEM_BTRFS" && -n "$DEFAULT_SYSTEM_EXT4" ]]; then
+      ROOT_FS="ext4"
+    fi
+
+    CAN_CHOOSE_FS=0
+    if [[ -z "$CUSTOM_SYSTEM" && $ROOT_FS_SET -eq 0 && -n "$DEFAULT_SYSTEM_BTRFS" && -n "$DEFAULT_SYSTEM_EXT4" ]]; then
+      CAN_CHOOSE_FS=1
+    fi
+
+    resolve_target_system
+
     if [[ -z "$TARGET_SYSTEM" || ! -d "$TARGET_SYSTEM" ]]; then
-      ui_err "target NixOS system closure not found: ''${TARGET_SYSTEM:-<unset>}"
+      ui_err "target NixOS system closure not found for '$ROOT_FS': ''${TARGET_SYSTEM:-<unset>}"
       echo "Pass --system /nix/store/...-nixos-system-... or use the bundled usbImage." >&2
       exit 1
     fi
@@ -385,6 +457,12 @@ writeShellApplication {
       ui_err "$TARGET_SYSTEM is not registered as a valid store path in the local Nix DB."
       echo "Wait for boot initialization to complete or import the closure with nix-store --import." >&2
       exit 1
+    fi
+
+    if [[ $CAN_CHOOSE_FS -eq 1 ]]; then
+      if [[ ! -d "$DEFAULT_SYSTEM_EXT4" ]] || ! nix-store --check-validity "$DEFAULT_SYSTEM_EXT4" >/dev/null 2>&1; then
+        CAN_CHOOSE_FS=0
+      fi
     fi
 
     if [[ -z "$EMMC_DEV" ]]; then
@@ -477,32 +555,68 @@ writeShellApplication {
     if [[ $USE_TUI -eq 1 ]]; then
       enter_alt_screen
     else
+      if [[ $CAN_CHOOSE_FS -eq 1 && -t 0 && $ASSUME_YES -eq 0 ]]; then
+        while true; do
+          read -r -p "Root filesystem [btrfs/ext4] (default: btrfs): " INPUT_FS
+          case "''${INPUT_FS:-btrfs}" in
+            btrfs|ext4)
+              ROOT_FS="''${INPUT_FS:-btrfs}"
+              resolve_target_system
+              break
+              ;;
+            *) echo "Please enter 'btrfs' or 'ext4'." ;;
+          esac
+        done
+      fi
+      ROOT_FS_DESC="Btrfs compress=zstd"
+      [[ "$ROOT_FS" == "ext4" ]] && ROOT_FS_DESC="ext4 noatime"
       echo "================================================================"
       echo "Phicomm N1 -> Internal eMMC NixOS Installer"
       echo "================================================================"
       echo "Target device : $EMMC_DEV ($EMMC_SIZE)"
       echo "System closure: $TARGET_SYSTEM"
       echo "Boot partition: $PART_BOOT (FAT32, 512 MiB, LABEL=BOOT_EMMC)"
-      echo "Root partition: $PART_ROOT (Btrfs compress=zstd, LABEL=NIXOS_ROOT)"
+      echo "Root partition: $PART_ROOT ($ROOT_FS_DESC, LABEL=NIXOS_ROOT)"
       echo "Network       : $NET_STATUS"
       echo "WARNING: ALL DATA ON $EMMC_DEV WILL BE ERASED!"
       echo "================================================================"
     fi
 
-    # Step 1: Partition strategy
-    if [[ $USE_TUI -eq 1 && $KEEP_PARTITIONS_SET -eq 0 ]]; then
-      render_screen 1
-      PART_CHOICE=$(gum choose \
-        --padding "0 $PAD_X" \
-        --header "Partitioning strategy:" \
-        --header.foreground "$C_ACCENT_SOFT" \
-        --cursor "▸ " \
-        --cursor.foreground "$C_ACCENT" \
-        --selected.foreground "$C_ACCENT" \
-        "Create fresh partition table (recommended, bootloader preserved)" \
-        "Keep existing partition table (reformat boot & root only)")
-      if [[ "$PART_CHOICE" == Keep* ]]; then
-        KEEP_PARTITIONS=1
+    # Step 1: Partition strategy & root filesystem
+    if [[ $USE_TUI -eq 1 ]]; then
+      if [[ $KEEP_PARTITIONS_SET -eq 0 ]]; then
+        render_screen 1
+        PART_CHOICE=$(gum choose \
+          --padding "0 $PAD_X" \
+          --header "Partitioning strategy:" \
+          --header.foreground "$C_ACCENT_SOFT" \
+          --cursor "▸ " \
+          --cursor.foreground "$C_ACCENT" \
+          --selected.foreground "$C_ACCENT" \
+          "Create fresh partition table (recommended, bootloader preserved)" \
+          "Keep existing partition table (reformat boot & root only)")
+        if [[ "$PART_CHOICE" == Keep* ]]; then
+          KEEP_PARTITIONS=1
+        fi
+      fi
+
+      if [[ $CAN_CHOOSE_FS -eq 1 ]]; then
+        render_screen 1
+        FS_CHOICE=$(gum choose \
+          --padding "0 $PAD_X" \
+          --header "Root filesystem:" \
+          --header.foreground "$C_ACCENT_SOFT" \
+          --cursor "▸ " \
+          --cursor.foreground "$C_ACCENT" \
+          --selected.foreground "$C_ACCENT" \
+          "Btrfs (compress=zstd, recommended for 8 GB eMMC)" \
+          "ext4 (noatime, classic & SQLite/Docker friendly)")
+        if [[ "$FS_CHOICE" == ext4* ]]; then
+          ROOT_FS="ext4"
+        else
+          ROOT_FS="btrfs"
+        fi
+        resolve_target_system
       fi
     fi
 
@@ -634,7 +748,7 @@ writeShellApplication {
         [[ $KEEP_PARTITIONS -eq 1 ]] && PART_SUMMARY="keep"
         build_box "$A_WARN" 0 \
           "''${A_WARN}''${A_BOLD}WARNING: ALL DATA ON $EMMC_DEV ($EMMC_SIZE) WILL BE ERASED''${A_RST}" \
-          "''${A_MUTED}Partitions: $PART_SUMMARY · SSH keys: $KEY_COUNT · Password: $PW_STATUS''${A_RST}"
+          "''${A_MUTED}Partitions: $PART_SUMMARY · FS: $ROOT_FS · SSH keys: $KEY_COUNT · Password: $PW_STATUS''${A_RST}"
         printf '%s\n\n' "$BOX_OUT"
         if ! gum confirm \
           --default=false \
@@ -679,13 +793,18 @@ writeShellApplication {
         exit 1
       fi
 
+      ROOT_FS_LABEL="Btrfs"
+      [[ "$ROOT_FS" == "ext4" ]] && ROOT_FS_LABEL="ext4"
+
+      # Boot partition: start at 68 MiB (139264s), length 512 MiB + 32 KiB (1048640 sectors -> end 1187903s)
+      # so FAT32 metadata (~1040 KiB) leaves >511 MiB usable: both df -Th and lsblk report 512M.
       # shellcheck disable=SC2016
-      ui_spin "Writing MBR partition table (512 MiB boot + Btrfs root)..." bash -c '
+      ui_spin "Writing MBR partition table (512 MiB boot + $ROOT_FS_LABEL root)..." bash -c '
         set -euo pipefail
         parted -s "$1" mklabel msdos
-        parted -s "$1" mkpart primary fat32 68MiB 580MiB
-        parted -s "$1" mkpart primary btrfs 800MiB 100%
-      ' _ "$EMMC_DEV"
+        parted -s -a minimal "$1" mkpart primary fat32 139264s 1187903s
+        parted -s "$1" mkpart primary "$2" 800MiB 100%
+      ' _ "$EMMC_DEV" "$ROOT_FS"
 
       # Restore bootloader bytes 0..444 and sectors 1..8191, preserving MBR bytes 446..511
       # shellcheck disable=SC2016
@@ -705,17 +824,31 @@ writeShellApplication {
       fi
     done
 
-    # shellcheck disable=SC2016
-    ui_spin "Formatting $PART_BOOT (FAT32) and $PART_ROOT (Btrfs zstd)..." bash -c '
-      set -euo pipefail
-      wipefs -a "$1" >/dev/null 2>&1 || true
-      wipefs -a "$2" >/dev/null 2>&1 || true
-      mkfs.vfat -F 32 -n BOOT_EMMC "$1" >/dev/null
-      mkfs.btrfs -f -L NIXOS_ROOT "$2" >/dev/null
-      udevadm settle
-    ' _ "$PART_BOOT" "$PART_ROOT"
+    if [[ "$ROOT_FS" == "ext4" ]]; then
+      # shellcheck disable=SC2016
+      ui_spin "Formatting $PART_BOOT (FAT32) and $PART_ROOT (ext4)..." bash -c '
+        set -euo pipefail
+        wipefs -a "$1" >/dev/null 2>&1 || true
+        wipefs -a "$2" >/dev/null 2>&1 || true
+        mkfs.vfat -F 32 -n BOOT_EMMC "$1" >/dev/null
+        mkfs.ext4 -F -L NIXOS_ROOT "$2" >/dev/null
+        udevadm settle
+      ' _ "$PART_BOOT" "$PART_ROOT"
 
-    mount -t btrfs -o compress=zstd,noatime "$PART_ROOT" "$MNT_DIR"
+      mount -t ext4 -o noatime "$PART_ROOT" "$MNT_DIR"
+    else
+      # shellcheck disable=SC2016
+      ui_spin "Formatting $PART_BOOT (FAT32) and $PART_ROOT (Btrfs zstd)..." bash -c '
+        set -euo pipefail
+        wipefs -a "$1" >/dev/null 2>&1 || true
+        wipefs -a "$2" >/dev/null 2>&1 || true
+        mkfs.vfat -F 32 -n BOOT_EMMC "$1" >/dev/null
+        mkfs.btrfs -f -L NIXOS_ROOT "$2" >/dev/null
+        udevadm settle
+      ' _ "$PART_BOOT" "$PART_ROOT"
+
+      mount -t btrfs -o compress=zstd,noatime "$PART_ROOT" "$MNT_DIR"
+    fi
     mkdir -p "$MNT_DIR/boot"
     mount -t vfat "$PART_BOOT" "$MNT_DIR/boot"
 
@@ -773,9 +906,18 @@ writeShellApplication {
     if [[ $USE_TUI -eq 1 ]]; then
       update_term_size
       echo ""
-      NOTE_LINE=""
+      DONE_LINES=(
+        "$(gum style --foreground "$C_SUCCESS" --bold "✓ Installation Complete")"
+        ""
+        "$(gum style --foreground "$C_TEXT" "$DISK_SUMMARY")"
+        ""
+        "$(gum style --foreground "$C_ACCENT_SOFT" "Next: run 'poweroff', unplug the USB drive, and power on the N1.")"
+      )
+      if [[ "$ROOT_FS" == "ext4" && -z "$CUSTOM_SYSTEM" ]]; then
+        DONE_LINES+=("$(gum style --foreground "$C_INFO" "Tip: use '.#emmc-ext4' for future nixos-rebuild updates.")")
+      fi
       if [[ $HAS_SSH_KEYS -eq 0 ]]; then
-        NOTE_LINE="Note: eMMC disables SSH password login — add SSH keys after local login."
+        DONE_LINES+=("$(gum style --foreground "$C_WARN" "Note: eMMC disables SSH password login — add SSH keys after local login.")")
       fi
       gum style \
         --border rounded \
@@ -783,18 +925,16 @@ writeShellApplication {
         --width "$BOX_W" \
         --padding "1 3" \
         --margin "0 $PAD_X" \
-        "$(gum style --foreground "$C_SUCCESS" --bold "✓ Installation Complete")" \
-        "" \
-        "$(gum style --foreground "$C_TEXT" "$DISK_SUMMARY")" \
-        "" \
-        "$(gum style --foreground "$C_ACCENT_SOFT" "Next: run 'poweroff', unplug the USB drive, and power on the N1.")" \
-        "$( [[ -n "$NOTE_LINE" ]] && gum style --foreground "$C_WARN" "$NOTE_LINE" || true )"
+        "''${DONE_LINES[@]}"
       echo ""
     else
       echo "==> Verifying installed eMMC layout"
       echo "$DISK_SUMMARY"
       echo "================================================================"
       echo "Installation complete!"
+      if [[ "$ROOT_FS" == "ext4" && -z "$CUSTOM_SYSTEM" ]]; then
+        echo "TIP: Use '.#emmc-ext4' (or ext4 fileSystems.\"/\") for future nixos-rebuild updates."
+      fi
       if [[ $HAS_SSH_KEYS -eq 0 ]]; then
         echo "NOTE: The default eMMC config disables SSH password login."
         echo "      Add your SSH public key to /root/.ssh/authorized_keys or"
