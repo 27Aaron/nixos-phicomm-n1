@@ -3,7 +3,10 @@
 ## [Unreleased]
 
 ### ✨ Added
+- `templates.default` so downstream repositories can be scaffolded with `nix flake new -t github:27Aaron/nixos-phicomm-n1`.
 - `hardware.phicommN1.ethernet.macAddress` to override `end0`'s MAC, with automatic persistent MAC derivation from the hardware serial when unset.
+- `hardware.phicommN1.media.enable` (Mali-450 regulator DT overlay, Mesa Lima, and S905D VDEC firmware) and `hardware.phicommN1.usbOtg.enable` (USB peripheral gadget DT overlay).
+- `hardware.phicommN1.uboot.syncEmmc` to atomically synchronize `/boot/emmc_autoscript` and `/boot/u-boot.emmc` on eMMC rebuilds when changed.
 - Local root password prompt and lockout warning in `n1-install-emmc --plain` mode.
 
 ### 🔄 Changed

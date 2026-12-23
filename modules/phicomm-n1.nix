@@ -7,11 +7,16 @@
 
 let
   cfg = config.hardware.phicommN1;
+  n1Uboot = pkgs.callPackage ../pkgs/uboot.nix { };
   n1Firmware = pkgs.callPackage ../pkgs/firmware.nix {
     enableWifi = cfg.wifi.enable;
     enableBluetooth = cfg.bluetooth.enable;
     wifiMac = cfg.wifi.macAddress;
   };
+  n1VdecFirmware = pkgs.runCommand "phicomm-n1-vdec-firmware" { } ''
+    mkdir -p "$out/lib/firmware/meson/vdec"
+    cp -L "${pkgs.linux-firmware}"/lib/firmware/meson/vdec/gxl_*.bin "$out/lib/firmware/meson/vdec/"
+  '';
   btrfsScrubMounts =
     let
       btrfsFs = lib.filter (fs: fs.fsType == "btrfs") (lib.attrValues config.fileSystems);
@@ -137,6 +142,40 @@ in
         type = lib.types.bool;
         default = false;
         description = "Disable HDMI/GPU/VDEC/audio/IR kernel modules and shrink CMA to 16 MiB for headless server deployments.";
+      };
+    };
+
+    media = {
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = ''
+          Enable Mali-450 GPU acceleration (Mesa Lima + Mali regulator DT overlay) and
+          Amlogic S905D hardware video decoding firmware (meson/vdec/gxl_*.bin) without kernel recompilation.
+          Incompatible with hardware.phicommN1.headless.enable.
+        '';
+      };
+    };
+
+    usbOtg = {
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = ''
+          Switch the onboard USB OTG controller (&usb) to peripheral mode (dr_mode = "peripheral")
+          for USB gadget functions (e.g. g_ether, g_serial). Disables USB host mode on the OTG port.
+        '';
+      };
+    };
+
+    uboot = {
+      syncEmmc = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = ''
+          Keep /boot/emmc_autoscript and /boot/u-boot.emmc synchronized with the module's
+          secondary U-Boot package when /boot is a mounted FAT32 eMMC boot partition.
+        '';
       };
     };
 
@@ -332,6 +371,96 @@ in
           "snd_soc_meson_gx_sound_card"
         ];
       };
+    })
+
+    (lib.mkIf cfg.media.enable {
+      assertions = [
+        {
+          assertion = !cfg.headless.enable;
+          message = "hardware.phicommN1.media.enable cannot be used together with hardware.phicommN1.headless.enable.";
+        }
+      ];
+
+      hardware = {
+        graphics.enable = lib.mkDefault true;
+        firmware = [ n1VdecFirmware ];
+
+        # Mainline meson-gxl-s905d-phicomm-n1.dtb omits mali-supply on &mali, causing lima OPP regulator -ENODEV
+        deviceTree.overlays = [
+          {
+            name = "phicomm-n1-mali-regulator";
+            dtsText = ''
+              /dts-v1/;
+              /plugin/;
+
+              / {
+                compatible = "phicomm,n1";
+              };
+
+              &{/} {
+                vddgpu: regulator-vddgpu {
+                  compatible = "regulator-fixed";
+                  regulator-name = "mali";
+                  regulator-min-microvolt = <950000>;
+                  regulator-max-microvolt = <950000>;
+                  regulator-boot-on;
+                  regulator-always-on;
+                };
+              };
+
+              &mali {
+                mali-supply = <&vddgpu>;
+              };
+            '';
+          }
+        ];
+      };
+    })
+
+    (lib.mkIf cfg.usbOtg.enable {
+      hardware.deviceTree.overlays = [
+        {
+          name = "phicomm-n1-usb-otg";
+          dtsText = ''
+            /dts-v1/;
+            /plugin/;
+
+            / {
+              compatible = "phicomm,n1";
+            };
+
+            &usb {
+              dr_mode = "peripheral";
+            };
+          '';
+        }
+      ];
+    })
+
+    (lib.mkIf (cfg.uboot.syncEmmc && config.boot.loader.generic-extlinux-compatible.enable) {
+      # Keep secondary eMMC U-Boot files in sync across rebuilds without overriding installBootLoader.
+      # Guarded on vfat + existing emmc_autoscript so USB live boots (/boot on ext4) are never touched,
+      # and uses sha256 comparison + atomic rename so unchanged boots perform zero eMMC writes.
+      system.activationScripts.phicommN1EmmcUboot = lib.stringAfter [ "specialfs" ] ''
+        if [ -f /boot/emmc_autoscript ] && [ "$(${pkgs.util-linux}/bin/findmnt -no FSTYPE /boot 2>/dev/null || true)" = "vfat" ]; then
+          for f in emmc_autoscript u-boot.emmc; do
+            src="${n1Uboot}/$f"
+            dst="/boot/$f"
+            src_hash="$(${pkgs.coreutils}/bin/sha256sum "$src" | ${pkgs.coreutils}/bin/cut -d' ' -f1)"
+            dst_hash=""
+            if [ -f "$dst" ]; then
+              dst_hash="$(${pkgs.coreutils}/bin/sha256sum "$dst" | ${pkgs.coreutils}/bin/cut -d' ' -f1)"
+            fi
+            if [ "$src_hash" != "$dst_hash" ]; then
+              tmp="/boot/.$f.tmp.$$"
+              ${pkgs.coreutils}/bin/cp -L "$src" "$tmp"
+              ${pkgs.coreutils}/bin/sync "$tmp"
+              ${pkgs.coreutils}/bin/mv -f "$tmp" "$dst"
+              ${pkgs.coreutils}/bin/sync /boot
+            fi
+          done
+        fi
+      '';
     })
 
     (lib.mkIf cfg.emmcOptimizations.enable {

@@ -65,6 +65,11 @@
         emmc-ext4-toplevel = self.nixosConfigurations.emmc-ext4.config.system.build.toplevel;
       };
 
+      templates.default = {
+        path = ./examples;
+        description = "Downstream NixOS flake template for Phicomm N1 (eMMC + USB installer)";
+      };
+
       formatter = forAllSystems (
         system:
         let

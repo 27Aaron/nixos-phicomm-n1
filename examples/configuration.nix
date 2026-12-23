@@ -24,6 +24,12 @@
   # Optional: disable HDMI/GPU/VDEC/audio/IR modules and shrink CMA to 16 MiB for pure headless servers
   # hardware.phicommN1.headless.enable = true;
 
+  # Optional: enable Mali-450 GPU acceleration & S905D VDEC decode firmware for Kodi/media use (mutually exclusive with headless)
+  # hardware.phicommN1.media.enable = true;
+
+  # Optional: switch the OTG USB port to peripheral mode for USB gadget functions (disables host mode on that port)
+  # hardware.phicommN1.usbOtg.enable = true;
+
   services.openssh = {
     enable = true;
     settings = {

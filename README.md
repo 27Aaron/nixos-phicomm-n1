@@ -41,6 +41,14 @@ NixOS flake for the **Phicomm N1 (Amlogic S905D)** with mainline kernel support,
 
 ## Usage
 
+Scaffold a ready-to-edit downstream flake directly from the template:
+
+```bash
+nix flake new -t github:27Aaron/nixos-phicomm-n1 my-phicomm-n1
+```
+
+Or import `nixosModules.default` in your own `flake.nix`:
+
 ```nix
 {
   inputs = {
@@ -75,7 +83,10 @@ NixOS flake for the **Phicomm N1 (Amlogic S905D)** with mainline kernel support,
 | `hardware.phicommN1.bluetooth.enable` | `false` | Opt-in: enables BlueZ, bundles `BCM4345C0.hcd`, applies `uart_A` overlay |
 | `hardware.phicommN1.led.trigger` | `null` | Optional trigger for front white LED (`"none"` to turn off, `"heartbeat"`, `"mmc1"`, etc.) |
 | `hardware.phicommN1.headless.enable` | `false` | Opt-in: blacklists HDMI/GPU/VDEC/audio/IR modules, drops `console=tty0`, and shrinks CMA to `16 MiB` |
-| `hardware.phicommN1.emmcOptimizations.enable` | `true` | `cma=64M`, `100%` zram (`swappiness=180`, `page-cluster=0`), `systemd-oomd` (`system` + `user` slices, `sshd` protected), `fstrim`, monthly Btrfs scrub, 32 MB persistent journald (`5m` sync), 64 MB coredump cap, `/tmp` clean on boot, Nix `min-free`/`max-free` & `nh`-compatible GC (`7d`), no docs/channels/bundled `nixpkgs` |
+| `hardware.phicommN1.media.enable` | `false` | Opt-in: enables Mesa Lima Mali-450 GPU acceleration (`vddgpu` DT overlay) and S905D `meson/vdec/gxl_*.bin` decode firmware (mutually exclusive with `headless`) |
+| `hardware.phicommN1.usbOtg.enable` | `false` | Opt-in: switches `&usb` to `dr_mode = "peripheral"` for USB OTG gadget mode (disables host mode on the OTG port) |
+| `hardware.phicommN1.uboot.syncEmmc` | `true` | Atomically keeps `/boot/emmc_autoscript` and `/boot/u-boot.emmc` synchronized on FAT32 eMMC `/boot` (no-op when unchanged) |
+| `hardware.phicommN1.emmcOptimizations.enable` | `true` | `cma=64M`, `100%` zram (`swappiness=180`, `page-cluster=0`), `systemd-oomd` (`system` + `user` slices, `sshd` protected), `fstrim`, monthly Btrfs scrub, 32 MB persistent journald (`5m` sync), 64 MB coredump cap, `/tmp` clean on boot, Nix `min-free`/`max-free` & `nh`-compatible GC (`7d`), no docs/fontconfig/channels/bundled `nixpkgs` |
 
 ## Installation
 

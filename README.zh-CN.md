@@ -41,6 +41,14 @@
 
 ## 使用方式
 
+可直接从内置模板一行初始化你的个人下游配置仓库：
+
+```bash
+nix flake new -t github:27Aaron/nixos-phicomm-n1 my-phicomm-n1
+```
+
+或在现有 `flake.nix` 中直接引入 `nixosModules.default`：
+
 ```nix
 {
   inputs = {
@@ -75,7 +83,10 @@
 | `hardware.phicommN1.bluetooth.enable` | `false` | 按需启用 BlueZ、打包 `BCM4345C0.hcd` 并注入 `uart_A` Overlay |
 | `hardware.phicommN1.led.trigger` | `null` | 前置白灯触发模式（设为 `"none"` 可彻底熄灯，或 `"heartbeat"`、`"mmc1"` 等） |
 | `hardware.phicommN1.headless.enable` | `false` | 按需启用：屏蔽 HDMI/GPU/VDEC/音频/红外模块、移除 `console=tty0` 并将 CMA 缩至 `16 MiB` |
-| `hardware.phicommN1.emmcOptimizations.enable` | `true` | `cma=64M`、`100%` zram（`swappiness=180`、`page-cluster=0`）、`systemd-oomd`（`system` + `user` 切片并保护 `sshd`）、定期 `fstrim`、Btrfs 月度自动 scrub、32 MB 持久化 journald（`5m` 刷盘）、64 MB coredump 上限、重启清 `/tmp`、Nix `min-free`/`max-free` 与兼容 `nh.clean` 的 GC（`7d`），关闭文档/channel/`nixpkgs` 打包 |
+| `hardware.phicommN1.media.enable` | `false` | 按需启用：开启 Mesa Lima（Mali-450 + `vddgpu` Overlay）与 S905D 硬件视频解码固件 `meson/vdec/gxl_*.bin`（与 `headless` 互斥） |
+| `hardware.phicommN1.usbOtg.enable` | `false` | 按需启用：将 `&usb` 切换为 `dr_mode = "peripheral"` 以支持 USB OTG Gadget 从设备模式（开启后 OTG 口不再作为 Host） |
+| `hardware.phicommN1.uboot.syncEmmc` | `true` | 在 FAT32 eMMC `/boot` 上原子同步 `/boot/emmc_autoscript` 与 `/boot/u-boot.emmc`（文件一致时零写入） |
+| `hardware.phicommN1.emmcOptimizations.enable` | `true` | `cma=64M`、`100%` zram（`swappiness=180`、`page-cluster=0`）、`systemd-oomd`（`system` + `user` 切片并保护 `sshd`）、定期 `fstrim`、Btrfs 月度自动 scrub、32 MB 持久化 journald（`5m` 刷盘）、64 MB coredump 上限、重启清 `/tmp`、Nix `min-free`/`max-free` 与兼容 `nh.clean` 的 GC（`7d`），关闭文档/fontconfig/channel/`nixpkgs` 打包 |
 
 ## 安装与更新
 

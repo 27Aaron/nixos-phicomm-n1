@@ -1,9 +1,9 @@
 # Downstream Usage Example
 
-Copy this directory as a starting point for your own Phicomm N1 NixOS repository:
+Create a standalone Phicomm N1 NixOS repository directly from the flake template:
 
 ```bash
-cp -r examples ~/my-phicomm-n1
+nix flake new -t github:27Aaron/nixos-phicomm-n1 ~/my-phicomm-n1
 cd ~/my-phicomm-n1
 ```
 
