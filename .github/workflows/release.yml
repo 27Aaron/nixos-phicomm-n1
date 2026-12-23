@@ -57,7 +57,7 @@ jobs:
             Prebuilt bootable NixOS USB image for **Phicomm N1 (Amlogic S905D)**.
 
             - **Default login**: `root` / `phicomm-n1` (both console and SSH; change immediately or add SSH keys before running `n1-install-emmc`)
-            - **Install to internal 8 GB eMMC**: boot from USB and run `n1-install-emmc` (offline, Btrfs `compress=zstd`, preserves onboard bootloader, SSH keys, and `nmtui` Wi-Fi profiles)
+            - **Install to internal 8 GB eMMC**: boot from USB and run `n1-install-emmc` (offline, Btrfs `compress=zstd` or `ext4`, preserves onboard bootloader, SSH keys, and `nmtui` Wi-Fi profiles)
             - **Decompress & flash**:
               ```bash
               zstd -d -c nixos-phicomm-n1-usb.img.zst | sudo dd of=/dev/rdiskX bs=4M status=progress

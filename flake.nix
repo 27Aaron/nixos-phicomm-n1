@@ -57,6 +57,9 @@
       checks.aarch64-linux = {
         firmware = self.packages.aarch64-linux.firmware;
         uboot = self.packages.aarch64-linux.uboot;
+        install-emmc = pkgsAarch64.callPackage ./pkgs/install-emmc.nix {
+          n1Uboot = self.packages.aarch64-linux.uboot;
+        };
         usb-image-toplevel = self.nixosConfigurations.usb-image.config.system.build.toplevel;
         emmc-toplevel = self.nixosConfigurations.emmc.config.system.build.toplevel;
         emmc-ext4-toplevel = self.nixosConfigurations.emmc-ext4.config.system.build.toplevel;

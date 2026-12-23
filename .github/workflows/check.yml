@@ -2,9 +2,16 @@ name: Check
 
 on:
   push:
+    branches:
+      - main
     tags:
       - "v*"
+  pull_request:
   workflow_dispatch:
+
+concurrency:
+  group: check-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -32,11 +39,12 @@ jobs:
       - name: Check flake evaluation
         run: nix flake check --no-build
 
-      - name: Build firmware and uboot packages
+      - name: Build firmware, uboot, and installer packages
         run: |
           nix build \
             .#packages.aarch64-linux.firmware \
             .#packages.aarch64-linux.uboot \
+            .#checks.aarch64-linux.install-emmc \
             --no-link
 
       - name: Evaluate downstream examples flake
@@ -52,3 +60,9 @@ jobs:
             --override-input nixpkgs "path:$NIXPKGS_PATH" \
             --no-write-lock-file
           echo ""
+
+      - name: Build NixOS USB image (PR verification)
+        if: github.event_name == 'pull_request'
+        run: |
+          nix build .#packages.aarch64-linux.usbImage --out-link result-usb
+          ls -lh result-usb/sd-image/
