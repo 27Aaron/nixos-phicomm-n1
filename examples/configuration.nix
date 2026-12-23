@@ -10,6 +10,12 @@
   # Optional: override the default Wi-Fi MAC with the sticker on the bottom of your N1
   # hardware.phicommN1.wifi.macAddress = "fc:7c:02:xx:xx:xx";
 
+  # Optional: enable onboard BCM43455 Bluetooth (BlueZ + uart_A DT overlay)
+  # hardware.phicommN1.bluetooth.enable = true;
+
+  # Optional: control the front white status LED ("none" to turn off, "heartbeat", "mmc1", ...)
+  # hardware.phicommN1.led.trigger = "none";
+
   services.openssh = {
     enable = true;
     settings = {

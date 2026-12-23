@@ -33,11 +33,11 @@ NixOS flake for the **Phicomm N1 (Amlogic S905D)** with mainline kernel support,
 
 | Component | Verified Notes |
 |---|---|
-| CPU / RAM | Amlogic S905D (`aarch64-linux`), 2 GB DDR3 + zram |
+| CPU / RAM | Amlogic S905D (`aarch64-linux`), 2 GB DDR3 + tuned zram + 60s hardware watchdog |
 | Ethernet | `amlogic/meson-gxl-s905d-phicomm-n1.dtb` (`end0`, IPv4 + IPv6) |
 | eMMC (8 GB) | `/dev/mmcblk1`, 512 MiB FAT32 `/boot` + Btrfs `compress=zstd` (default) or `ext4` |
 | USB 2.0 / HDMI | USB boot, rootfs, HID peripherals, native `tty0` console |
-| Wi-Fi / Bluetooth | BCM43455 (2.4/5 GHz, optional MAC override), `uart_A` DT overlay (`hci0`) |
+| Wi-Fi / Bluetooth | BCM43455 Wi-Fi (2.4/5 GHz, optional MAC override); opt-in Bluetooth (`uart_A` DT overlay, `hci0`) |
 
 ## Usage
 
@@ -70,8 +70,9 @@ NixOS flake for the **Phicomm N1 (Amlogic S905D)** with mainline kernel support,
 |---|---|---|
 | `hardware.phicommN1.wifi.enable` | `true` | Installs BCM43455 Wi-Fi firmware and disables Wi-Fi powersave |
 | `hardware.phicommN1.wifi.macAddress` | `null` | Overrides `macaddr=` in NVRAM (`brcmfmac43455-sdio.phicomm,n1.txt`) |
-| `hardware.phicommN1.bluetooth.enable` | `true` | Enables BlueZ, bundles `BCM4345C0.hcd`, applies `uart_A` overlay |
-| `hardware.phicommN1.emmcOptimizations.enable` | `true` | zram, periodic `fstrim`, 32 MB volatile journald, auto-optimise store, weekly GC (`7d`), no docs/channels/bundled `nixpkgs` |
+| `hardware.phicommN1.bluetooth.enable` | `false` | Opt-in: enables BlueZ, bundles `BCM4345C0.hcd`, applies `uart_A` overlay |
+| `hardware.phicommN1.led.trigger` | `null` | Optional trigger for front white LED (`"none"` to turn off, `"heartbeat"`, `"mmc1"`, etc.) |
+| `hardware.phicommN1.emmcOptimizations.enable` | `true` | zram (`swappiness=180`, `page-cluster=0`), `systemd-oomd` (`system.slice`), `fstrim`, 32 MB persistent journald (`5m` sync), 64 MB coredump cap, `/tmp` clean on boot, Nix `min-free`/`max-free` & weekly GC (`7d`), no docs/channels/bundled `nixpkgs` |
 
 ## Installation
 

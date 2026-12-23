@@ -139,6 +139,7 @@ After booting from eMMC without the USB drive:
 uname -a
 df -h / /boot
 ip -br a
+# If hardware.phicommN1.bluetooth.enable = true:
 bluetoothctl show
 ```
 

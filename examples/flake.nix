@@ -45,6 +45,7 @@
                 fsType = "btrfs";
                 options = [
                   "compress=zstd"
+                  "discard=async"
                   "noatime"
                 ];
               };
@@ -55,6 +56,7 @@
                 options = [
                   "fmask=0022"
                   "dmask=0022"
+                  "noatime"
                 ];
               };
             }

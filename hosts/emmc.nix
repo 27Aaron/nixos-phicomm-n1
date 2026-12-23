@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 {
   imports = [
     ../modules/phicomm-n1.nix
@@ -15,6 +15,7 @@
     fsType = "btrfs";
     options = [
       "compress=zstd"
+      "discard=async"
       "noatime"
     ];
   };
@@ -25,6 +26,12 @@
     options = [
       "fmask=0022"
       "dmask=0022"
+      "noatime"
     ];
+  };
+
+  services.btrfs.autoScrub = {
+    enable = lib.mkDefault true;
+    interval = lib.mkDefault "monthly";
   };
 }

@@ -33,8 +33,20 @@ in
     bluetooth = {
       enable = lib.mkOption {
         type = lib.types.bool;
-        default = true;
-        description = "Enable Bluetooth support for the onboard BCM43455 chip.";
+        default = false;
+        description = "Enable Bluetooth support for the onboard BCM43455 chip (BlueZ, BCM4345C0.hcd, and uart_A DT overlay).";
+      };
+    };
+
+    led = {
+      trigger = lib.mkOption {
+        type = lib.types.nullOr (lib.types.strMatching "^[a-zA-Z0-9._:-]+$");
+        default = null;
+        example = "none";
+        description = ''
+          Optional LED trigger for the front white status LED (n1:white:status).
+          Set to "none" to turn it off, or e.g. "heartbeat", "default-on", "mmc1".
+        '';
       };
     };
 
@@ -78,6 +90,9 @@ in
           "ext4"
         ];
       };
+
+      # Enable SoC hardware watchdog (meson_gxbb_wdt -> /dev/watchdog0) to auto-recover from hangs
+      systemd.settings.Manager.RuntimeWatchdogSec = lib.mkDefault "60s";
 
       hardware.deviceTree = {
         enable = true;
@@ -129,8 +144,43 @@ in
       ];
     })
 
+    (lib.mkIf (cfg.led.trigger != null) {
+      services.udev.extraRules =
+        let
+          brightnessRule = lib.optionalString (cfg.led.trigger == "none") '', ATTR{brightness}="0"'';
+        in
+        ''
+          ACTION=="add", SUBSYSTEM=="leds", KERNEL=="n1:white:status", ATTR{trigger}="${cfg.led.trigger}"${brightnessRule}
+        '';
+
+      systemd.tmpfiles.rules = [
+        "w /sys/class/leds/n1:white:status/trigger - - - - ${cfg.led.trigger}"
+      ]
+      ++ lib.optional (
+        cfg.led.trigger == "none"
+      ) "w /sys/class/leds/n1:white:status/brightness - - - - 0";
+    })
+
     (lib.mkIf cfg.emmcOptimizations.enable {
       zramSwap.enable = lib.mkDefault true;
+
+      # Tune VM parameters for zram-only swap on 2GB RAM (disable HDD-style swap readahead & double compression)
+      boot = {
+        kernelParams = [ "zswap.enabled=0" ];
+        kernel.sysctl = {
+          "vm.page-cluster" = lib.mkDefault 0;
+          "vm.swappiness" = lib.mkDefault 180;
+        };
+        tmp.cleanOnBoot = lib.mkDefault true;
+      };
+
+      # Protect SSH responsiveness via PSI pressure on 2GB RAM (avoid root.slice swap-kill with zram swappiness=180)
+      # and cap crash dumps on 8GB eMMC
+      systemd = {
+        oomd.enableSystemSlice = lib.mkDefault true;
+        coredump.settings.Coredump.MaxUse = lib.mkDefault "64M";
+      };
+
       documentation.enable = lib.mkDefault false;
 
       # Avoid pulling the ~600MB linux-firmware package onto an 8GB eMMC by default
@@ -144,7 +194,12 @@ in
 
       nix = {
         channel.enable = lib.mkDefault false;
-        settings.auto-optimise-store = lib.mkDefault true;
+        settings = {
+          auto-optimise-store = lib.mkDefault true;
+          # Auto-GC during remote deployments if free space drops below 256 MiB
+          min-free = lib.mkDefault (256 * 1024 * 1024);
+          max-free = lib.mkDefault (1024 * 1024 * 1024);
+        };
         gc = {
           automatic = lib.mkDefault true;
           dates = lib.mkDefault "weekly";
@@ -154,10 +209,12 @@ in
 
       services.fstrim.enable = lib.mkDefault true;
 
-      # Keep journald in RAM to avoid eMMC wear and journal corruption on sudden power loss
+      # Persist bounded journald logs (for post-reboot/watchdog diagnostics) with relaxed sync interval for eMMC longevity
       services.journald.settings.Journal = {
-        Storage = lib.mkDefault "volatile";
+        Storage = lib.mkDefault "persistent";
+        SystemMaxUse = lib.mkDefault "32M";
         RuntimeMaxUse = lib.mkDefault "32M";
+        SyncIntervalSec = lib.mkDefault "5m";
       };
     })
   ];

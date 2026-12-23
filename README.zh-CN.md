@@ -33,11 +33,11 @@
 
 | 硬件 | 已验证规格 |
 |---|---|
-| CPU / 内存 | Amlogic S905D（`aarch64-linux`），2 GB DDR3 + zram |
+| CPU / 内存 | Amlogic S905D（`aarch64-linux`），2 GB DDR3 + zram 调优 + 60s 硬件看门狗 |
 | 有线网卡 | `amlogic/meson-gxl-s905d-phicomm-n1.dtb`（`end0`，IPv4 + IPv6） |
 | eMMC（8 GB） | `/dev/mmcblk1`，512 MiB FAT32 `/boot` + Btrfs `compress=zstd`（默认）或 `ext4` |
 | USB 2.0 / HDMI | U 盘引导、根分区、HID 外设、原生 `tty0` 控制台 |
-| Wi-Fi / 蓝牙 | BCM43455（2.4/5 GHz，支持覆写 MAC）、`uart_A` 设备树 Overlay（`hci0`） |
+| Wi-Fi / 蓝牙 | BCM43455 Wi-Fi（2.4/5 GHz，支持覆写 MAC）；蓝牙按需开启（`uart_A` Overlay，`hci0`） |
 
 ## 使用方式
 
@@ -70,8 +70,9 @@
 |---|---|---|
 | `hardware.phicommN1.wifi.enable` | `true` | 安装 BCM43455 Wi-Fi 固件并关闭 Wi-Fi 省电 |
 | `hardware.phicommN1.wifi.macAddress` | `null` | 覆写 NVRAM（`brcmfmac43455-sdio.phicomm,n1.txt`）中的 `macaddr=` |
-| `hardware.phicommN1.bluetooth.enable` | `true` | 启用 BlueZ、打包 `BCM4345C0.hcd` 并注入 `uart_A` Overlay |
-| `hardware.phicommN1.emmcOptimizations.enable` | `true` | zram、定期 `fstrim`、32 MB 内存 journald、自动去重、每周 GC（`7d`），关闭文档/channel/`nixpkgs` 打包 |
+| `hardware.phicommN1.bluetooth.enable` | `false` | 按需启用 BlueZ、打包 `BCM4345C0.hcd` 并注入 `uart_A` Overlay |
+| `hardware.phicommN1.led.trigger` | `null` | 前置白灯触发模式（设为 `"none"` 可彻底熄灯，或 `"heartbeat"`、`"mmc1"` 等） |
+| `hardware.phicommN1.emmcOptimizations.enable` | `true` | zram 调优（`swappiness=180`、`page-cluster=0`）、`systemd-oomd`（`system.slice`）、定期 `fstrim`、32 MB 持久化 journald（`5m` 刷盘）、64 MB coredump 上限、重启清 `/tmp`、Nix `min-free`/`max-free` 与每周 GC（`7d`），关闭文档/channel/`nixpkgs` 打包 |
 
 ## 安装与更新
 

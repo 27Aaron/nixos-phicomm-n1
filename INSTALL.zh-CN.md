@@ -139,6 +139,7 @@ poweroff
 uname -a
 df -h / /boot
 ip -br a
+# 若开启了 hardware.phicommN1.bluetooth.enable = true：
 bluetoothctl show
 ```
 
