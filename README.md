@@ -68,13 +68,14 @@ NixOS flake for the **Phicomm N1 (Amlogic S905D)** with mainline kernel support,
 
 | Option | Default | Effect |
 |---|---|---|
-| `hardware.phicommN1.wifi.enable` | `true` | Installs BCM43455 Wi-Fi firmware, disables Wi-Fi powersave, and derives a per-device `stable` MAC under NetworkManager when `wifi.macAddress` is unset |
+| `hardware.phicommN1.ethernet.macAddress` | `null` | Overrides `end0` MAC via `systemd.network.links`; when unset, replaces U-Boot's random MAC with a persistent per-device MAC derived from `/proc/device-tree/serial-number` (or `/etc/machine-id`) |
+| `hardware.phicommN1.wifi.enable` | `true` | Installs BCM43455 Wi-Fi firmware, disables Wi-Fi powersave, ignores unsupported `wifi-p2p` in NetworkManager, and derives a per-device `stable` MAC under NetworkManager when `wifi.macAddress` is unset |
 | `hardware.phicommN1.wifi.macAddress` | `null` | Overrides `macaddr=` in NVRAM (`brcmfmac43455-sdio.phicomm,n1.txt`) and sets NetworkManager to `permanent` |
 | `hardware.phicommN1.wifi.sdioIrq` | `false` | Opt-in: applies `cap-sdio-irq` DT overlay on `sd_emmc_a` to reduce idle MMC polling IRQs and boost Wi-Fi throughput |
 | `hardware.phicommN1.bluetooth.enable` | `false` | Opt-in: enables BlueZ, bundles `BCM4345C0.hcd`, applies `uart_A` overlay |
 | `hardware.phicommN1.led.trigger` | `null` | Optional trigger for front white LED (`"none"` to turn off, `"heartbeat"`, `"mmc1"`, etc.) |
 | `hardware.phicommN1.headless.enable` | `false` | Opt-in: blacklists HDMI/GPU/VDEC/audio/IR modules, drops `console=tty0`, and shrinks CMA to `16 MiB` |
-| `hardware.phicommN1.emmcOptimizations.enable` | `true` | `cma=64M`, `100%` zram (`swappiness=180`, `page-cluster=0`), `systemd-oomd` (`system` + `user` slices, `sshd` protected), `fstrim`, monthly Btrfs scrub, 32 MB persistent journald (`5m` sync), 64 MB coredump cap, `/tmp` clean on boot, Nix `min-free`/`max-free`, weekly store optimise & `nh`-compatible GC (`7d`), no docs/channels/bundled `nixpkgs` |
+| `hardware.phicommN1.emmcOptimizations.enable` | `true` | `cma=64M`, `100%` zram (`swappiness=180`, `page-cluster=0`), `systemd-oomd` (`system` + `user` slices, `sshd` protected), `fstrim`, monthly Btrfs scrub, 32 MB persistent journald (`5m` sync), 64 MB coredump cap, `/tmp` clean on boot, Nix `min-free`/`max-free` & `nh`-compatible GC (`7d`), no docs/channels/bundled `nixpkgs` |
 
 ## Installation
 

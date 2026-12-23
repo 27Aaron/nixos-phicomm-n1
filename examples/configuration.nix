@@ -7,7 +7,9 @@
 
   time.timeZone = "Asia/Shanghai";
 
-  # Optional: override the default Wi-Fi MAC with the sticker on the bottom of your N1
+  # Optional: override Ethernet / Wi-Fi MAC with the sticker on the bottom of your N1
+  # (when unset, Ethernet derives a persistent per-device MAC from the hardware serial)
+  # hardware.phicommN1.ethernet.macAddress = "fc:7c:02:xx:xx:xx";
   # hardware.phicommN1.wifi.macAddress = "fc:7c:02:xx:xx:xx";
 
   # Optional: enable hardware SDIO interrupts (cap-sdio-irq) for higher Wi-Fi throughput & lower idle IRQs
@@ -27,6 +29,7 @@
     settings = {
       PermitRootLogin = "prohibit-password";
       PasswordAuthentication = false;
+      KbdInteractiveAuthentication = false;
     };
   };
 

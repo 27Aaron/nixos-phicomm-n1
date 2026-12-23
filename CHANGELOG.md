@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+### ✨ Added
+- `hardware.phicommN1.ethernet.macAddress` to override `end0`'s MAC, with automatic persistent MAC derivation from the hardware serial when unset.
+
+### 🔄 Changed
+- Disabled `nix.optimise.automatic` by default to avoid ~1 GiB memory peaks for minimal space savings on 2 GB RAM compressed Btrfs systems.
+- Disabled SSH `KbdInteractiveAuthentication` in reference eMMC configs (keeping password login enabled on the USB installer).
+- Pre-created NOCOW `/var/log/journal` on Btrfs and seeded `systemd-timesyncd`'s clock in `n1-install-emmc` for cleaner first-boot behavior.
+
+### 🐛 Fixed
+- Preloaded `reset_gpio` in `initrd` to eliminate the 10-second `sdio-pwrseq` deferred-probe delay on Wi-Fi startup.
+- Blacklisted unused `btsdio` so BCM43455 SDIO function 3 no longer loads the kernel Bluetooth stack when Bluetooth is disabled.
+- Guarded `phicomm-n1-btrfs-scrub` stop cancellation to prevent spurious errors on normal completion, and marked unsupported `wifi-p2p` unmanaged in NetworkManager.
+
 ## [0.2.0] - 2026-12-23
 
 ### ✨ Added

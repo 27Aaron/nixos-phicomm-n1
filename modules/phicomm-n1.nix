@@ -18,9 +18,76 @@ let
       byDevice = lib.groupBy (fs: fs.device) btrfsFs;
     in
     lib.mapAttrsToList (_dev: fss: (builtins.head fss).mountPoint) byDevice;
+  btrfsScrubCancel = pkgs.writeShellScript "phicomm-n1-btrfs-scrub-cancel" ''
+    if ${pkgs.btrfs-progs}/bin/btrfs scrub status "$1" 2>/dev/null | ${pkgs.gnugrep}/bin/grep -Eq '^[[:space:]]*Status:[[:space:]]+running'; then
+      exec ${pkgs.btrfs-progs}/bin/btrfs scrub cancel "$1"
+    fi
+  '';
+  ethMacScript = pkgs.writeShellScript "phicomm-n1-eth-mac" ''
+    set -euo pipefail
+
+    iface="''${1:-''${INTERFACE:-}}"
+    [ -n "$iface" ] && [ -r "/sys/class/net/$iface/address" ] || exit 0
+
+    read -r cur_mac < "/sys/class/net/$iface/address"
+    first_octet="0x''${cur_mac%%:*}"
+    # Only replace locally-administered (random U-Boot) MACs; preserve any real factory OUI MAC.
+    if (( (first_octet & 2) == 0 )); then
+      exit 0
+    fi
+
+    seed=""
+    if [ -r /proc/device-tree/serial-number ]; then
+      seed="$(${pkgs.coreutils}/bin/tr -dc '[:alnum:]:_-' < /proc/device-tree/serial-number)"
+      if [ -z "''${seed//0/}" ]; then
+        seed=""
+      fi
+    fi
+    if [ -z "$seed" ] && [ -r /etc/machine-id ]; then
+      seed="$(${pkgs.coreutils}/bin/tr -dc '[:xdigit:]' < /etc/machine-id)"
+    fi
+
+    mac=""
+    if [ -n "$seed" ]; then
+      hash="$(printf 'phicomm-n1-eth:%s\n' "$seed" | ${pkgs.coreutils}/bin/sha256sum)"
+      b0=$(( (16#''${hash:0:2} | 2) & 254 ))
+      printf -v mac '%02x:%s:%s:%s:%s:%s' \
+        "$b0" "''${hash:2:2}" "''${hash:4:2}" "''${hash:6:2}" "''${hash:8:2}" "''${hash:10:2}"
+    else
+      # Final fallback when neither hardware serial nor machine-id is available:
+      # persist the first generated MAC across reboots.
+      state_file="/var/lib/phicomm-n1/ethernet-mac"
+      if [ -r "$state_file" ]; then
+        read -r mac < "$state_file" || true
+      fi
+      if [[ ! "$mac" =~ ^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$ ]]; then
+        mac="$cur_mac"
+        if ${pkgs.coreutils}/bin/mkdir -p /var/lib/phicomm-n1 2>/dev/null; then
+          printf '%s\n' "$mac" > "$state_file" 2>/dev/null || true
+        fi
+      fi
+    fi
+
+    if [ -n "$mac" ] && [ "$mac" != "$cur_mac" ]; then
+      ${pkgs.iproute2}/bin/ip link set dev "$iface" address "$mac"
+    fi
+  '';
 in
 {
   options.hardware.phicommN1 = {
+    ethernet = {
+      macAddress = lib.mkOption {
+        type = lib.types.nullOr (lib.types.strMatching "^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$");
+        default = null;
+        example = "fc:7c:02:xx:xx:xx";
+        description = ''
+          Optional hardware Ethernet MAC address for the onboard Gigabit NIC (end0 / c9410000.ethernet).
+          When unset, U-Boot's per-boot random locally-administered MAC is replaced with a persistent
+          per-device MAC derived from /proc/device-tree/serial-number (or /etc/machine-id).
+        '';
+      };
+    };
+
     wifi = {
       enable = lib.mkOption {
         type = lib.types.bool;
@@ -115,13 +182,21 @@ in
             "ext4"
           ];
           # Load SoC watchdog before stage-2 PID 1 starts (so /dev/watchdog0 exists immediately)
-          # and pwm_meson early so wifi32k/sdio-pwrseq don't stall in 10s deferred-probe timeout
+          # and pwm_meson + reset_gpio early so wifi32k/sdio-pwrseq don't stall in 10s deferred-probe timeout
           kernelModules = [
             "meson_gxbb_wdt"
             "pwm_meson"
+            "reset_gpio"
           ];
         };
+
+        # BCM43455 exposes an unused SDIO BT function (sdio:c02v02D0d4345); Phicomm N1 wires Bluetooth
+        # over uart_A, never SDIO, so block btsdio to avoid pulling in the ~900 KiB bluetooth stack unused
+        blacklistedKernelModules = [ "btsdio" ];
       };
+
+      # Keep NetworkManager from reverting the persistent/configured Ethernet link MAC back to U-Boot's random permaddr
+      networking.networkmanager.ethernet.macAddress = lib.mkDefault "preserve";
 
       # Enable SoC hardware watchdog (meson_gxbb_wdt -> /dev/watchdog0, 16-bit max_timeout=65s) to auto-recover from hangs
       systemd.settings.Manager = {
@@ -136,11 +211,29 @@ in
       };
     }
 
+    (lib.mkIf (cfg.ethernet.macAddress != null) {
+      systemd.network.links."10-phicomm-n1-ethernet" = {
+        matchConfig.Path = "platform-c9410000.ethernet";
+        linkConfig.MACAddress = cfg.ethernet.macAddress;
+      };
+    })
+
+    (lib.mkIf (cfg.ethernet.macAddress == null) {
+      # Stabilize U-Boot's per-boot random Ethernet MAC before NetworkManager/systemd-networkd bring up end0
+      services.udev.extraRules = ''
+        ACTION=="add", SUBSYSTEM=="net", KERNELS=="c9410000.ethernet", RUN+="${ethMacScript} $name"
+      '';
+    })
+
     (lib.mkIf cfg.wifi.enable {
-      # Prevent BCM43455 Wi-Fi power-save latency spikes/SSH drops and avoid duplicate RPi NVRAM MACs across multiple N1s
-      networking.networkmanager.wifi = {
-        powersave = lib.mkDefault false;
-        macAddress = lib.mkDefault (if cfg.wifi.macAddress != null then "permanent" else "stable");
+      # Prevent BCM43455 Wi-Fi power-save latency spikes/SSH drops, avoid duplicate RPi NVRAM MACs across
+      # multiple N1s, and keep NetworkManager from probing the unsupported p2p-dev-wlan0 virtual interface
+      networking.networkmanager = {
+        unmanaged = [ "type:wifi-p2p" ];
+        wifi = {
+          powersave = lib.mkDefault false;
+          macAddress = lib.mkDefault (if cfg.wifi.macAddress != null then "permanent" else "stable");
+        };
       };
     })
 
@@ -286,9 +379,7 @@ in
                   ExecStart = map (
                     mp: "${pkgs.btrfs-progs}/bin/btrfs scrub start -B ${lib.escapeShellArg mp}"
                   ) btrfsScrubMounts;
-                  ExecStop = map (
-                    mp: "-${pkgs.btrfs-progs}/bin/btrfs scrub cancel ${lib.escapeShellArg mp}"
-                  ) btrfsScrubMounts;
+                  ExecStop = map (mp: "-${btrfsScrubCancel} ${lib.escapeShellArg mp}") btrfsScrubMounts;
                 };
               };
         };
@@ -344,11 +435,8 @@ in
 
       nix = {
         channel.enable = lib.mkDefault false;
-        # Deduplicate store paths weekly off-peak instead of synchronous hardlinking during every deploy/install
-        optimise = {
-          automatic = lib.mkDefault true;
-          dates = lib.mkDefault [ "weekly" ];
-        };
+        # Leave nix.optimise.automatic at false: on 2GB RAM + zstd Btrfs eMMC, nix-store --optimise
+        # peaks at ~1 GiB memory (page cache + hash table) and reads ~440 MiB for ~5 MiB saved
         settings = {
           # Auto-GC during remote deployments if free space drops below 256 MiB
           min-free = lib.mkDefault (256 * 1024 * 1024);

@@ -12,6 +12,7 @@
   services.openssh.settings = {
     PermitRootLogin = lib.mkForce "yes";
     PasswordAuthentication = lib.mkForce true;
+    KbdInteractiveAuthentication = lib.mkForce true;
   };
 
   environment.systemPackages = with pkgs; [

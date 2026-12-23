@@ -12,6 +12,7 @@
     settings = {
       PermitRootLogin = "prohibit-password";
       PasswordAuthentication = false;
+      KbdInteractiveAuthentication = false;
     };
   };
 
@@ -20,7 +21,8 @@
     # "ssh-ed25519 AAAA... user@host"
   ];
 
-  # Optionally set your N1's real Wi-Fi MAC from the bottom sticker:
+  # Optionally set your N1's real MAC address(es) from the bottom sticker:
+  # hardware.phicommN1.ethernet.macAddress = "fc:7c:02:xx:xx:xx";
   # hardware.phicommN1.wifi.macAddress = "fc:7c:02:xx:xx:xx";
 
   nix.settings.experimental-features = [

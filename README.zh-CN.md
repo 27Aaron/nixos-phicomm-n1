@@ -68,13 +68,14 @@
 
 | 选项 | 默认值 | 作用 |
 |---|---|---|
-| `hardware.phicommN1.wifi.enable` | `true` | 安装 BCM43455 Wi-Fi 固件、关闭 Wi-Fi 省电，并在未设 `wifi.macAddress` 时由 NetworkManager 派生单机唯一的 `stable` MAC |
+| `hardware.phicommN1.ethernet.macAddress` | `null` | 通过 `systemd.network.links` 指定 `end0` 有线 MAC；未设置时自动将 U-Boot 随机 MAC 替换为基于 `/proc/device-tree/serial-number`（或 `/etc/machine-id`）派生的单机持久化 MAC |
+| `hardware.phicommN1.wifi.enable` | `true` | 安装 BCM43455 Wi-Fi 固件、关闭 Wi-Fi 省电、在 NetworkManager 中忽略不受支持的 `wifi-p2p`，并在未设 `wifi.macAddress` 时派生单机唯一的 `stable` MAC |
 | `hardware.phicommN1.wifi.macAddress` | `null` | 覆写 NVRAM（`brcmfmac43455-sdio.phicomm,n1.txt`）中的 `macaddr=` 并切换为 `permanent` MAC |
 | `hardware.phicommN1.wifi.sdioIrq` | `false` | 按需启用：为 `sd_emmc_a` 注入 `cap-sdio-irq` Overlay，降低空闲 SDIO 轮询中断并提升 Wi-Fi 吞吐 |
 | `hardware.phicommN1.bluetooth.enable` | `false` | 按需启用 BlueZ、打包 `BCM4345C0.hcd` 并注入 `uart_A` Overlay |
 | `hardware.phicommN1.led.trigger` | `null` | 前置白灯触发模式（设为 `"none"` 可彻底熄灯，或 `"heartbeat"`、`"mmc1"` 等） |
 | `hardware.phicommN1.headless.enable` | `false` | 按需启用：屏蔽 HDMI/GPU/VDEC/音频/红外模块、移除 `console=tty0` 并将 CMA 缩至 `16 MiB` |
-| `hardware.phicommN1.emmcOptimizations.enable` | `true` | `cma=64M`、`100%` zram（`swappiness=180`、`page-cluster=0`）、`systemd-oomd`（`system` + `user` 切片并保护 `sshd`）、定期 `fstrim`、Btrfs 月度自动 scrub、32 MB 持久化 journald（`5m` 刷盘）、64 MB coredump 上限、重启清 `/tmp`、Nix `min-free`/`max-free`、每周自动 store 去重与兼容 `nh.clean` 的 GC（`7d`），关闭文档/channel/`nixpkgs` 打包 |
+| `hardware.phicommN1.emmcOptimizations.enable` | `true` | `cma=64M`、`100%` zram（`swappiness=180`、`page-cluster=0`）、`systemd-oomd`（`system` + `user` 切片并保护 `sshd`）、定期 `fstrim`、Btrfs 月度自动 scrub、32 MB 持久化 journald（`5m` 刷盘）、64 MB coredump 上限、重启清 `/tmp`、Nix `min-free`/`max-free` 与兼容 `nh.clean` 的 GC（`7d`），关闭文档/channel/`nixpkgs` 打包 |
 
 ## 安装与更新
 

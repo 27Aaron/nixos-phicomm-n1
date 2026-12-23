@@ -10,7 +10,7 @@ cd ~/my-phicomm-n1
 ## 1. Edit `configuration.nix`
 
 1. Add your SSH public key to `users.users.root.openssh.authorizedKeys.keys`.
-2. Optionally set `hardware.phicommN1.wifi.macAddress` to the MAC printed on the bottom sticker of your N1.
+2. Optionally set `hardware.phicommN1.ethernet.macAddress` and/or `hardware.phicommN1.wifi.macAddress` to the MAC printed on the bottom sticker of your N1.
 3. Adjust `networking.hostName`, `time.timeZone`, and `environment.systemPackages`.
 
 ## 2. Build a Bootable USB Image (Pure Nix)

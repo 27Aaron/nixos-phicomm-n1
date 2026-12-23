@@ -314,6 +314,14 @@ func (LiveBackend) BuildStages(cfg InstallConfig) []InstallStage {
 	return BuildDefaultStages(cfg)
 }
 
+func isClockSynced(ctx context.Context) bool {
+	out, err := exec.CommandContext(ctx, "timedatectl", "show", "-p", "NTPSynchronized", "--value").Output()
+	if err != nil {
+		return false
+	}
+	return strings.TrimSpace(string(out)) == "yes"
+}
+
 func runCmd(ctx context.Context, name string, args ...string) error {
 	cmd := exec.CommandContext(ctx, name, args...)
 	out, err := cmd.CombinedOutput()
@@ -545,6 +553,28 @@ func (b LiveBackend) RunInstall(ctx context.Context, cfg InstallConfig, onStage 
 		if out, err := chpw.CombinedOutput(); err != nil {
 			return fail(5, fmt.Errorf("configure root password: %w (%s)", err, strings.TrimSpace(string(out))))
 		}
+	}
+
+	// Pre-create /var/log/journal with NOCOW (+C) on Btrfs so systemd-journal-flush
+	// does not create CoW-fragmented journal files before systemd-tmpfiles-setup runs.
+	if cfg.RootFS != "ext4" {
+		journalDir := filepath.Join(mntDir, "var", "log", "journal")
+		if err := os.MkdirAll(journalDir, 0o755); err == nil {
+			_ = exec.CommandContext(ctx, "chattr", "+C", journalDir).Run()
+		}
+	}
+
+	// Seed systemd-timesyncd's saved clock when the live installer has synced via NTP,
+	// avoiding a large first-boot clock jump (and persistent timer stampede) on the battery-less N1.
+	if isClockSynced(ctx) {
+		_ = exec.CommandContext(
+			ctx,
+			"nixos-enter", "--root", mntDir, "-c",
+			"if id -u systemd-timesync >/dev/null 2>&1; then "+
+				"install -d -m 0755 -o systemd-timesync -g systemd-timesync /var/lib/systemd/timesync && "+
+				"install -m 0644 -o systemd-timesync -g systemd-timesync /dev/null /var/lib/systemd/timesync/clock; "+
+				"fi",
+		).Run()
 	}
 	done(5)
 

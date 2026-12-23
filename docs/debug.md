@@ -68,6 +68,7 @@ systemctl status bluetooth --no-pager
 bluetoothctl show
 ```
 
+- **Ethernet random MAC**: Mainline secondary U-Boot (`u-boot-n1.bin`) generates a random locally-administered MAC for `end0` on every cold boot. The hardware module automatically replaces it with a persistent per-device MAC derived from `/proc/device-tree/serial-number` (or `/etc/machine-id`); set `hardware.phicommN1.ethernet.macAddress` if you prefer the exact MAC printed on the bottom sticker.
 - **Duplicate Wi-Fi MAC**: The default NVRAM template contains a generic Raspberry Pi MAC (`b8:27:eb:...`). NetworkManager automatically overrides it with a per-device `stable` MAC derived from `/etc/machine-id` when `hardware.phicommN1.wifi.macAddress` is unset; set `hardware.phicommN1.wifi.macAddress` to the MAC address printed on the bottom sticker if you prefer the exact factory MAC (or do not use NetworkManager).
 - **No `hci0` Bluetooth controller**: Verify that `/proc/device-tree/soc/bus@c1100000/serial@84c0/status` reads `okay` (applied by `phicomm-n1-bluetooth` DT overlay when `hardware.phicommN1.bluetooth.enable = true`).
 
