@@ -73,7 +73,7 @@ rm -f /tmp/nixos-phicomm-n1-usb.img
 Run the bundled TUI installer directly on the N1. You can fetch SSH public keys from an HTTPS URL (or skip) and set a local root password interactively:
 
 ```bash
-# Interactive full-screen TUI (choose Btrfs or ext4 in Step 1)
+# Interactive full-screen TUI (choose Btrfs or ext4 in Step 1; Esc returns to previous step)
 n1-install-emmc
 
 # Or pass options directly (e.g. ext4 root + HTTPS public key URL)
@@ -84,7 +84,7 @@ What `n1-install-emmc` does automatically:
 1. Auto-detects the internal eMMC (`mmcblk*` with `MMC` sysfs type) and refuses to run if already booted from eMMC.
 2. Lets you choose partitioning mode and root filesystem (`btrfs` with `compress=zstd` by default, or `ext4`), optionally fetch & validate SSH keys from an HTTPS URL, and set a local root password.
 3. Backs up the first 4 MiB onboard bootloader, writes the Phicomm N1 MBR layout (`68..580 MiB` FAT32 `BOOT_EMMC`, `800 MiB..100%` Btrfs/ext4 `NIXOS_ROOT`), and restores the bootloader sectors (`0..444` and `1..8191`) without touching the new MBR table. *(Pass `--keep-partitions` if your eMMC already has an `armbian-install` MBR layout.)*
-4. Copies `emmc_autoscript`, `u-boot-n1.bin`, and `u-boot.emmc` onto `BOOT_EMMC`.
+4. Copies `emmc_autoscript` and `u-boot.emmc` onto `BOOT_EMMC`.
 5. Installs the matching bundled NixOS closure offline (Btrfs `compress=zstd` uses ~730 MB out of 6.5 GB; `ext4` uses ~1.1–1.3 GB).
 6. Writes `/root/.ssh/authorized_keys`, migrates any saved `nmtui` Wi-Fi profiles, and sets the local root password if configured.
 
