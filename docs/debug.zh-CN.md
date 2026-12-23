@@ -68,8 +68,8 @@ systemctl status bluetooth --no-pager
 bluetoothctl show
 ```
 
-- **有线网卡随机 MAC**：主线二级 U-Boot（`u-boot-n1.bin`）每次冷启都会为 `end0` 生成随机本地管理 MAC。硬件模块会自动将其替换为基于 `/proc/device-tree/serial-number`（或 `/etc/machine-id`）派生的单机持久化 MAC；如需使用机身底部贴纸的出厂 MAC，可设置 `hardware.phicommN1.ethernet.macAddress`。
-- **Wi-Fi MAC 冲突**：NVRAM 模板默认包含通用树莓派 MAC（`b8:27:eb:...`）。未设置 `hardware.phicommN1.wifi.macAddress` 时，NetworkManager 会基于 `/etc/machine-id` 自动派生单机唯一的 `stable` MAC 避免冲突；如需固定使用出厂硬件 MAC（或未使用 NetworkManager），可将 `hardware.phicommN1.wifi.macAddress` 设为机身底部贴纸的真实 MAC。
+- **有线网卡随机 MAC**：主线二级 U-Boot（`u-boot-n1.bin`）每次冷启都会为 `end0` 生成随机本地管理 MAC。硬件模块会自动将其替换为基于 `/proc/device-tree/serial-number`（或 `/etc/machine-id`）派生的单机持久化斐讯 OUI（`fc:7c:02`）MAC；如需使用机身底部贴纸的出厂 MAC，可设置 `hardware.phicommN1.ethernet.macAddress`。
+- **Wi-Fi MAC 冲突**：NVRAM 模板默认包含通用树莓派占位 MAC（`b8:27:eb:74:f2:6c`）。未设置 `hardware.phicommN1.wifi.macAddress` 时，udev 规则会自动将其替换为与有线配对（`+1`）的单机持久化斐讯 OUI（`fc:7c:02`）MAC，无论是否使用 NetworkManager 均可被路由器正常识别为斐讯厂商；如需固定使用底部贴纸的原厂 MAC，可显式设置 `hardware.phicommN1.wifi.macAddress`。
 - **看不到 `hci0` 蓝牙设备**：检查 `/proc/device-tree/soc/bus@c1100000/serial@84c0/status` 是否为 `okay`（启用 `hardware.phicommN1.bluetooth.enable = true` 时由 `phicomm-n1-bluetooth` Overlay 自动注入）。
 
 ## 5. 8GB eMMC 空间维护与救援

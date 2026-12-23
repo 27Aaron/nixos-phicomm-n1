@@ -28,18 +28,33 @@ let
       exec ${pkgs.btrfs-progs}/bin/btrfs scrub cancel "$1"
     fi
   '';
-  ethMacScript = pkgs.writeShellScript "phicomm-n1-eth-mac" ''
+  macScript = pkgs.writeShellScript "phicomm-n1-mac" ''
     set -euo pipefail
 
-    iface="''${1:-''${INTERFACE:-}}"
+    role="''${1:-eth}"
+    iface="''${2:-''${INTERFACE:-}}"
     [ -n "$iface" ] && [ -r "/sys/class/net/$iface/address" ] || exit 0
 
     read -r cur_mac < "/sys/class/net/$iface/address"
     first_octet="0x''${cur_mac%%:*}"
-    # Only replace locally-administered (random U-Boot) MACs; preserve any real factory OUI MAC.
-    if (( (first_octet & 2) == 0 )); then
-      exit 0
-    fi
+
+    case "$role" in
+      eth)
+        # Only replace locally-administered (random U-Boot) MACs; preserve any real factory OUI MAC.
+        if (( (first_octet & 2) == 0 )); then
+          exit 0
+        fi
+        ;;
+      wifi)
+        # Only replace the default RPi NVRAM placeholder MAC or locally-administered MACs.
+        if [ "$cur_mac" != "b8:27:eb:74:f2:6c" ] && (( (first_octet & 2) == 0 )); then
+          exit 0
+        fi
+        ;;
+      *)
+        exit 0
+        ;;
+    esac
 
     seed=""
     if [ -r /proc/device-tree/serial-number ]; then
@@ -54,19 +69,28 @@ let
 
     mac=""
     if [ -n "$seed" ]; then
-      hash="$(printf 'phicomm-n1-eth:%s\n' "$seed" | ${pkgs.coreutils}/bin/sha256sum)"
-      b0=$(( (16#''${hash:0:2} | 2) & 254 ))
-      printf -v mac '%02x:%s:%s:%s:%s:%s' \
-        "$b0" "''${hash:2:2}" "''${hash:4:2}" "''${hash:6:2}" "''${hash:8:2}" "''${hash:10:2}"
+      # Derive a deterministic Phicomm OUI (fc:7c:02) MAC pair per device (even LSB for Ethernet,
+      # odd +1 for Wi-Fi) so routers identify Phicomm in ARP tables and NICs on the same N1 never collide.
+      hash="$(printf 'phicomm-n1:%s\n' "$seed" | ${pkgs.coreutils}/bin/sha256sum)"
+      b5=$(( 16#''${hash:4:2} & 254 ))
+      if [ "$role" = "wifi" ]; then
+        b5=$(( b5 | 1 ))
+      fi
+      printf -v mac 'fc:7c:02:%s:%s:%02x' "''${hash:0:2}" "''${hash:2:2}" "$b5"
     else
       # Final fallback when neither hardware serial nor machine-id is available:
-      # persist the first generated MAC across reboots.
-      state_file="/var/lib/phicomm-n1/ethernet-mac"
+      # generate once under Phicomm's OUI and persist across reboots.
+      state_file="/var/lib/phicomm-n1/''${role}-mac"
       if [ -r "$state_file" ]; then
         read -r mac < "$state_file" || true
       fi
       if [[ ! "$mac" =~ ^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$ ]]; then
-        mac="$cur_mac"
+        rand="$(${pkgs.coreutils}/bin/od -An -N3 -tx1 /dev/urandom | ${pkgs.coreutils}/bin/tr -dc '[:xdigit:]')"
+        b5=$(( 16#''${rand:4:2} & 254 ))
+        if [ "$role" = "wifi" ]; then
+          b5=$(( b5 | 1 ))
+        fi
+        printf -v mac 'fc:7c:02:%s:%s:%02x' "''${rand:0:2}" "''${rand:2:2}" "$b5"
         if ${pkgs.coreutils}/bin/mkdir -p /var/lib/phicomm-n1 2>/dev/null; then
           printf '%s\n' "$mac" > "$state_file" 2>/dev/null || true
         fi
@@ -88,7 +112,7 @@ in
         description = ''
           Optional hardware Ethernet MAC address for the onboard Gigabit NIC (end0 / c9410000.ethernet).
           When unset, U-Boot's per-boot random locally-administered MAC is replaced with a persistent
-          per-device MAC derived from /proc/device-tree/serial-number (or /etc/machine-id).
+          per-device Phicomm OUI (fc:7c:02) MAC derived from /proc/device-tree/serial-number (or /etc/machine-id).
         '';
       };
     };
@@ -106,7 +130,8 @@ in
         example = "fc:7c:02:xx:xx:xx";
         description = ''
           Optional hardware Wi-Fi MAC address written into brcmfmac43455-sdio.phicomm,n1.txt.
-          When unset, NetworkManager derives a unique per-device stable MAC from /etc/machine-id to avoid default NVRAM MAC collisions.
+          When unset, the default RPi NVRAM placeholder MAC is replaced via udev with a persistent
+          per-device Phicomm OUI (fc:7c:02) MAC paired (+1) with Ethernet from /proc/device-tree/serial-number (or /etc/machine-id).
         '';
       };
 
@@ -255,27 +280,39 @@ in
     (lib.mkIf (cfg.ethernet.macAddress != null) {
       systemd.network.links."10-phicomm-n1-ethernet" = {
         matchConfig.Path = "platform-c9410000.ethernet";
-        linkConfig.MACAddress = cfg.ethernet.macAddress;
+        linkConfig = {
+          MACAddress = cfg.ethernet.macAddress;
+          # Preserve systemd's default predictable naming (end0) instead of falling back to eth0
+          NamePolicy = "keep kernel database onboard slot path";
+          AlternativeNamesPolicy = "database onboard slot path";
+        };
       };
     })
 
     (lib.mkIf (cfg.ethernet.macAddress == null) {
-      # Stabilize U-Boot's per-boot random Ethernet MAC before NetworkManager/systemd-networkd bring up end0
+      # Stabilize U-Boot's per-boot random Ethernet MAC with a persistent Phicomm OUI MAC before NM/networkd bring up end0
       services.udev.extraRules = ''
-        ACTION=="add", SUBSYSTEM=="net", KERNELS=="c9410000.ethernet", RUN+="${ethMacScript} $name"
+        ACTION=="add", SUBSYSTEM=="net", KERNELS=="c9410000.ethernet", RUN+="${macScript} eth $name"
       '';
     })
 
     (lib.mkIf cfg.wifi.enable {
-      # Prevent BCM43455 Wi-Fi power-save latency spikes/SSH drops, avoid duplicate RPi NVRAM MACs across
-      # multiple N1s, and keep NetworkManager from probing the unsupported p2p-dev-wlan0 virtual interface
+      # Prevent BCM43455 Wi-Fi power-save latency spikes/SSH drops, preserve the udev/NVRAM Phicomm OUI MAC,
+      # and keep NetworkManager from probing the unsupported p2p-dev-wlan0 virtual interface
       networking.networkmanager = {
         unmanaged = [ "type:wifi-p2p" ];
         wifi = {
           powersave = lib.mkDefault false;
-          macAddress = lib.mkDefault (if cfg.wifi.macAddress != null then "permanent" else "stable");
+          macAddress = lib.mkDefault (if cfg.wifi.macAddress != null then "permanent" else "preserve");
         };
       };
+    })
+
+    (lib.mkIf (cfg.wifi.enable && cfg.wifi.macAddress == null) {
+      # Replace the shared RPi NVRAM placeholder MAC (b8:27:eb:74:f2:6c) with a per-device Phicomm OUI MAC (+1 from eth)
+      services.udev.extraRules = ''
+        ACTION=="add", SUBSYSTEM=="net", ATTR{type}=="1", DRIVERS=="brcmfmac", RUN+="${macScript} wifi $name"
+      '';
     })
 
     (lib.mkIf (cfg.wifi.enable && cfg.wifi.sdioIrq) {

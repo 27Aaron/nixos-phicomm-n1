@@ -8,7 +8,7 @@
   time.timeZone = "Asia/Shanghai";
 
   # Optional: override Ethernet / Wi-Fi MAC with the sticker on the bottom of your N1
-  # (when unset, Ethernet derives a persistent per-device MAC from the hardware serial)
+  # (when unset, both derive persistent Phicomm OUI fc:7c:02 MACs from the hardware serial)
   # hardware.phicommN1.ethernet.macAddress = "fc:7c:02:xx:xx:xx";
   # hardware.phicommN1.wifi.macAddress = "fc:7c:02:xx:xx:xx";
 

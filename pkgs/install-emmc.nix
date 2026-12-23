@@ -20,7 +20,7 @@
 let
   unwrapped = buildGoModule {
     pname = "n1-install-emmc-unwrapped";
-    version = "0.3.0";
+    version = "0.3.1";
     src = ./install-emmc;
     vendorHash = "sha256-c5FwVKMiwy/Qur7g8BMHsH+OrYXwus1otNn5yuVo5yA=";
     env.CGO_ENABLED = 0;

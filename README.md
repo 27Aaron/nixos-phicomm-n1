@@ -35,7 +35,7 @@
 - **Chainloaded Distro Boot:** Stock Amlogic U-Boot loads `u-boot-n1.bin` (`u-boot.ext` / `u-boot.emmc`) to boot mainline NixOS `/extlinux/extlinux.conf` on Linux `6.18` / `7.3`, with atomic eMMC U-Boot sync on rebuilds.
 - **Tuned for 2 GB RAM & 8 GB eMMC:** Filters DTBs to `*phicomm-n1*.dtb` (~98 MB `/boot`), skips `linux-firmware` (~600 MB) and bundled `nixpkgs` (~400 MB), and fits a full Btrfs `compress=zstd` install in ~620 MB (~360 MB compressed USB `.img.zst`).
 - **Offline eMMC TUI Installer:** Single-binary Go (`BubbleTea v2`) `n1-install-emmc` writes Btrfs or ext4 offline while preserving the onboard bootloader, migrating `nmtui` Wi-Fi profiles, and importing SSH keys over HTTPS.
-- **Complete Hardware Integration:** Persistent per-device GbE MAC from hardware serial, ~680 KB BCM43455 Wi-Fi/Bluetooth firmware, 60s hardware watchdog, and opt-in `headless`, `media`, `usbOtg`, and `led` profiles.
+- **Complete Hardware Integration:** Persistent per-device Phicomm OUI (`fc:7c:02`) GbE & Wi-Fi MACs from hardware serial, ~680 KB BCM43455 Wi-Fi/Bluetooth firmware, 60s hardware watchdog, and opt-in `headless`, `media`, `usbOtg`, and `led` profiles.
 
 ## Quick Start
 
@@ -103,8 +103,8 @@ nix flake new -t github:27Aaron/nixos-phicomm-n1 my-phicomm-n1
 
 | Option | Default | Description |
 |---|---|---|
-| `ethernet.macAddress` | `null` | Pin `end0` MAC via `systemd.network.links`; unset derives a persistent MAC from the hardware serial (`/proc/device-tree/serial-number`) |
-| `wifi.enable` | `true` | Bundle BCM43455 firmware, disable powersave, ignore `wifi-p2p` in NetworkManager, and derive a per-device `stable` MAC when unset |
+| `ethernet.macAddress` | `null` | Pin `end0` MAC via `systemd.network.links`; unset derives a persistent Phicomm OUI (`fc:7c:02`) MAC from `/proc/device-tree/serial-number` |
+| `wifi.enable` | `true` | Bundle BCM43455 firmware, disable powersave, ignore `wifi-p2p` in NetworkManager, and derive a paired Phicomm OUI (`fc:7c:02`) MAC via udev when unset |
 | `wifi.macAddress` | `null` | Override `macaddr=` in NVRAM (`brcmfmac43455-sdio.phicomm,n1.txt`) and switch NetworkManager to `permanent` |
 | `wifi.sdioIrq` | `false` | Apply `cap-sdio-irq` DT overlay on `sd_emmc_a` to reduce idle SDIO polling IRQs and raise Wi-Fi throughput |
 | `bluetooth.enable` | `false` | Enable BlueZ, bundle `BCM4345C0.hcd`, and apply the `uart_A` Bluetooth DT overlay (`hci0`) |

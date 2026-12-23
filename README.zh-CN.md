@@ -35,7 +35,7 @@
 - **链式 Distro Boot：** 原厂 Amlogic U-Boot 加载 `u-boot-n1.bin`（`u-boot.ext` / `u-boot.emmc`）引导主线 NixOS `/extlinux/extlinux.conf`，已实机验证 Linux `6.18` / `7.3`，并在更新系统时自动原子同步 eMMC 引导文件。
 - **为 2 GB 内存与 8 GB eMMC 深度减负：** 仅保留 `*phicomm-n1*.dtb`（`/boot` 约 98 MB），跳过 `linux-firmware`（~600 MB）与 `nixpkgs` 源码树（~400 MB）；完整 Btrfs `compress=zstd` 根分区仅占约 620 MB（U 盘镜像压缩后约 360 MB）。
 - **离线 eMMC 全屏安装向导：** 基于 Go（`BubbleTea v2`）的单二进制 `n1-install-emmc` 支持离线写入 Btrfs / ext4、保留原厂 bootloader、迁移 `nmtui` Wi-Fi 配置并支持 HTTPS 拉取 SSH 公钥。
-- **完整硬件适配：** 千兆有线按硬件序列号自动固定持久化 MAC，内置约 680 KB BCM43455 无线固件与 60s 硬件看门狗，并提供按需开启的 `headless`、`media`、`usbOtg` 与 `led` 选项。
+- **完整硬件适配：** 千兆有线与 Wi-Fi 按硬件序列号自动固定斐讯 OUI（`fc:7c:02`）持久化 MAC，内置约 680 KB BCM43455 无线固件与 60s 硬件看门狗，并提供按需开启的 `headless`、`media`、`usbOtg` 与 `led` 选项。
 
 ## 快速上手
 
@@ -103,8 +103,8 @@ nix flake new -t github:27Aaron/nixos-phicomm-n1 my-phicomm-n1
 
 | 选项 | 默认值 | 说明 |
 |---|---|---|
-| `ethernet.macAddress` | `null` | 通过 `systemd.network.links` 固定 `end0` MAC；未设置时按硬件序列号（`/proc/device-tree/serial-number`）自动派生持久化 MAC |
-| `wifi.enable` | `true` | 安装 BCM43455 固件、关闭省电、忽略 NetworkManager 的 `wifi-p2p`，并在未设 MAC 时派生单机 `stable` MAC |
+| `ethernet.macAddress` | `null` | 通过 `systemd.network.links` 固定 `end0` MAC；未设置时按硬件序列号（`/proc/device-tree/serial-number`）自动派生斐讯 OUI（`fc:7c:02`）持久化 MAC |
+| `wifi.enable` | `true` | 安装 BCM43455 固件、关闭省电、忽略 NetworkManager 的 `wifi-p2p`，并在未设 MAC 时通过 udev 派生配对的斐讯 OUI（`fc:7c:02`）持久化 MAC |
 | `wifi.macAddress` | `null` | 覆写 NVRAM（`brcmfmac43455-sdio.phicomm,n1.txt`）中的 `macaddr=` 并切换为 `permanent` |
 | `wifi.sdioIrq` | `false` | 为 `sd_emmc_a` 注入 `cap-sdio-irq` Overlay，降低空闲 SDIO 轮询中断并提升 Wi-Fi 吞吐 |
 | `bluetooth.enable` | `false` | 启用 BlueZ、打包 `BCM4345C0.hcd` 并注入 `uart_A` 蓝牙设备树 Overlay（`hci0`） |
