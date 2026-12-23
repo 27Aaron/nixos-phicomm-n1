@@ -31,6 +31,15 @@ jobs:
           nix run --inputs-from . nixpkgs#nixfmt -- --check \
             flake.nix modules/*.nix pkgs/*.nix hosts/*.nix examples/*.nix
 
+      - name: Verify CHANGELOG entry on release tags
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          grep -qE "^## \[${VER//./\\.}\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$" CHANGELOG.md || {
+            echo "Error: missing '## [$VER] - YYYY-MM-DD' section in CHANGELOG.md" >&2
+            exit 1
+          }
+
       - name: Lint (deadnix & statix)
         run: |
           nix run --inputs-from . nixpkgs#deadnix -- --fail .

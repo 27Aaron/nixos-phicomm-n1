@@ -11,6 +11,10 @@ on:
         required: false
         type: string
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
@@ -24,18 +28,25 @@ jobs:
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@v23
 
+      - name: Check flake evaluation
+        run: nix flake check --no-build
+
       - name: Build NixOS USB image
         run: |
           nix build .#packages.aarch64-linux.usbImage --out-link result-usb
           ls -lh result-usb/sd-image/
 
-      - name: Prepare release artifacts
+      - name: Prepare release artifacts & release notes
         id: prep
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
+          set -euo pipefail
+
           if [[ "${GITHUB_REF_TYPE:-}" == "tag" ]]; then
             TAG="$GITHUB_REF_NAME"
-          elif [[ -n "${{ inputs.tag }}" ]]; then
-            TAG="${{ inputs.tag }}"
+          elif [[ -n "${INPUT_TAG:-}" ]]; then
+            TAG="$INPUT_TAG"
           else
             TAG="v$(date -u +%Y.%m.%d)"
           fi
@@ -44,25 +55,70 @@ jobs:
           mkdir -p dist
           cp result-usb/sd-image/*.img.zst dist/
           (cd dist && sha256sum *.img.zst > SHA256SUMS)
+
+          IMG_FILE=$(cd dist && ls *.img.zst | head -n 1)
+          IMG_SIZE=$(du -h "dist/$IMG_FILE" | awk '{ print $1 }')
+          CHECKSUMS=$(cat dist/SHA256SUMS)
+
+          extract_changelog() {
+            awk -v ver="$1" '
+              $0 == "## [" ver "]" || index($0, "## [" ver "] ") == 1 { found = 1; next }
+              found && /^## \[/ { exit }
+              found && /^\[[^]]+\]:[[:space:]]*http/ { exit }
+              found { lines[++n] = $0 }
+              END {
+                s = 1; while (s <= n && lines[s] == "") s++
+                e = n; while (e >= s && lines[e] == "") e--
+                for (i = s; i <= e; i++) print lines[i]
+              }
+            ' CHANGELOG.md
+          }
+
+          NOTES=""
+          if [[ -f CHANGELOG.md ]]; then
+            VER="${TAG#v}"
+            NOTES=$(extract_changelog "$VER")
+            if [[ -z "$NOTES" ]]; then
+              NOTES=$(extract_changelog "Unreleased")
+            fi
+          fi
+
+          if [[ -n "$NOTES" ]]; then
+            echo "generate_notes=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "generate_notes=true" >> "$GITHUB_OUTPUT"
+          fi
+
+          {
+            if [[ -n "$NOTES" ]]; then
+              printf '%s\n\n---\n\n' "$NOTES"
+            fi
+            printf '### 📦 Quick Start & Verification\n\n'
+            printf 'Prebuilt bootable NixOS USB image for **Phicomm N1 (Amlogic S905D)** (`%s`, `%s`).\n\n' "$IMG_FILE" "$IMG_SIZE"
+            cat <<'EOF'
+          - **Default USB login**: `root` / `phicomm-n1` (console & SSH; change immediately or use SSH keys when installing to eMMC)
+          - **Install to internal 8 GB eMMC**: boot from USB and run `n1-install-emmc` (interactive TUI, offline Btrfs `compress=zstd` or `ext4`, preserves onboard bootloader, SSH keys, and `nmtui` Wi-Fi profiles)
+          - **Decompress & flash**:
+          EOF
+            printf '  ```bash\n'
+            printf '  zstd -d -f %s -o /tmp/nixos-phicomm-n1-usb.img\n' "$IMG_FILE"
+            printf '  sudo dd if=/tmp/nixos-phicomm-n1-usb.img of=/dev/rdiskX bs=4M status=progress\n'
+            printf '  ```\n'
+            printf -- '- **Guides**: [INSTALL.md](https://github.com/%s/blob/main/INSTALL.md) · [INSTALL.zh-CN.md](https://github.com/%s/blob/main/INSTALL.zh-CN.md) · [CHANGELOG.md](https://github.com/%s/blob/main/CHANGELOG.md)\n\n' \
+              "$GITHUB_REPOSITORY" "$GITHUB_REPOSITORY" "$GITHUB_REPOSITORY"
+            printf '```text\n%s\n```\n' "$CHECKSUMS"
+          } > dist/RELEASE_NOTES.md
+
           ls -lh dist/
-          cat dist/SHA256SUMS
+          cat dist/RELEASE_NOTES.md
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.prep.outputs.tag }}
           name: "Phicomm N1 NixOS USB Image (${{ steps.prep.outputs.tag }})"
-          generate_release_notes: true
-          body: |
-            Prebuilt bootable NixOS USB image for **Phicomm N1 (Amlogic S905D)**.
-
-            - **Default login**: `root` / `phicomm-n1` (both console and SSH; change immediately or add SSH keys before running `n1-install-emmc`)
-            - **Install to internal 8 GB eMMC**: boot from USB and run `n1-install-emmc` (offline, Btrfs `compress=zstd` or `ext4`, preserves onboard bootloader, SSH keys, and `nmtui` Wi-Fi profiles)
-            - **Decompress & flash**:
-              ```bash
-              zstd -d -c nixos-phicomm-n1-usb.img.zst | sudo dd of=/dev/rdiskX bs=4M status=progress
-              ```
-            - See [INSTALL.md](https://github.com/27Aaron/nixos-phicomm-n1/blob/main/INSTALL.md) / [INSTALL.zh-CN.md](https://github.com/27Aaron/nixos-phicomm-n1/blob/main/INSTALL.zh-CN.md) for USB boot and 8 GB eMMC installation steps.
+          body_path: dist/RELEASE_NOTES.md
+          generate_release_notes: ${{ steps.prep.outputs.generate_notes == 'true' }}
           files: |
-            dist/*.img.zst
+            dist/nixos-phicomm-n1-usb*.img.zst
             dist/SHA256SUMS
